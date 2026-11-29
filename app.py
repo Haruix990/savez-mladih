@@ -756,6 +756,7 @@ def save_subscribers(subs):
         return False
 
 
+@app.route('/api/newsletter', methods=['POST'])
 @app.route('/api/subscribe', methods=['POST'])
 def api_subscribe():
     payload = request.get_json(silent=True) if request.is_json else request.form
@@ -813,6 +814,7 @@ def api_subscribe():
         return jsonify({'ok': False, 'error': 'Pretplata trenutno ne može biti provjerena.'}), 503
 
     existing_rows = getattr(existing_result, 'data', None) or []
+    is_new_subscriber = not existing_rows
     if existing_rows:
         subscriber = existing_rows[0]
         if subscriber.get('status') == 'aktivan':
@@ -852,6 +854,7 @@ def api_subscribe():
                 if not rows:
                     return jsonify({'ok': False, 'error': 'Pretplata trenutno ne može biti sačuvana.'}), 503
                 subscriber = rows[0]
+                is_new_subscriber = False
             else:
                 return jsonify({'ok': False, 'error': 'Pretplata trenutno ne može biti sačuvana.'}), 503
 
@@ -860,6 +863,25 @@ def api_subscribe():
             'ok': False,
             'error': 'Ova adresa je odjavljena. Za ponovnu prijavu potrebna je nova saglasnost.'
         }), 409
+
+    if is_new_subscriber:
+        notification_html = email_shell(
+            'Novi pretplatnik na newsletter',
+            (
+                f"<p>Novi pretplatnik: <strong>{html_lib.escape(name)}</strong></p>"
+                f"<p>E-mail: <strong>{html_lib.escape(email)}</strong></p>"
+            ),
+        )
+        notification_sent, _, notification_error = send_resend(
+            MY_EMAIL,
+            'Novi pretplatnik na newsletter',
+            notification_html,
+        )
+        if not notification_sent:
+            app.logger.warning(
+                'Newsletter admin notification could not be sent: %s',
+                notification_error,
+            )
 
     try:
         supabase.from_('newsletter_confirmation_tokens').delete().eq(
@@ -1623,6 +1645,7 @@ def admin_membership_html():
     return app.send_static_file('admin-clanstvo.html')
 
 
+@app.route('/api/contact', methods=['POST'])
 @app.route('/send-message', methods=['POST'])
 def send_message():
     def error_response(message, status):

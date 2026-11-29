@@ -115,6 +115,14 @@ class ContactMessageTests(unittest.TestCase):
         self.assertIn('Opći upit', saved)
         self.assertNotIn('Oblast saradnje', saved)
 
+    def test_api_contact_alias_uses_validated_contact_flow(self):
+        with patch.object(application, 'send_contact_notification', return_value=(True, None)):
+            response = self.client.post('/api/contact', json=self.payload(topic='general'))
+
+        self.assertEqual(response.status_code, 201)
+        self.assertTrue(response.json['success'])
+        self.assertEqual(len(self.database.inserted_rows), 1)
+
     def test_contact_submission_rate_limit_returns_retry_after(self):
         with patch.object(application, 'send_contact_notification', return_value=(True, None)):
             for _ in range(application.CONTACT_RATE_LIMIT):

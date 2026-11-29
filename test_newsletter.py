@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 import app as application
 
@@ -84,6 +85,33 @@ class NewsletterRouteTests(unittest.TestCase):
         })
         self.assertEqual(response.status_code, 400)
         self.assertIn('e-mail', response.get_json()['error'])
+
+    def test_api_newsletter_alias_uses_validated_subscription_flow(self):
+        response = self.client.post('/api/newsletter', data={
+            'email': 'nije-email',
+            'name': 'Test Ime',
+            'consent': '1',
+        })
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('e-mail', response.get_json()['error'])
+
+    def test_new_newsletter_signup_notifies_admin_and_sends_confirmation(self):
+        with patch.object(
+            application,
+            'send_resend',
+            side_effect=lambda email, *_args, **_kwargs: (True, email, None),
+        ) as send_email:
+            response = self.client.post('/api/newsletter', data={
+                'email': 'test@example.com',
+                'name': 'Test Ime',
+                'consent': '1',
+            })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.get_json()['ok'])
+        self.assertEqual(send_email.call_args_list[0].args[0], application.MY_EMAIL)
+        self.assertEqual(send_email.call_args_list[1].args[0], 'test@example.com')
 
 
 if __name__ == '__main__':
