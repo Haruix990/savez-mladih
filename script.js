@@ -20,14 +20,350 @@ function setLogoFallback(imgEl){
     const data = 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
     imgEl.src = data;
   }catch(e){console.error('setLogoFallback error',e)}
+};
+
+function initPageLanguage(){
+  const toggle = q('#language-toggle');
+  if(!toggle) return;
+
+  let language = 'bs';
+  try{ language = localStorage.getItem('site_language') === 'en' ? 'en' : 'bs'; }catch(error){}
+
+  const originalText = new WeakMap();
+  const originalAttributes = new WeakMap();
+
+  function translateText(value){
+    if(language !== 'en') return value;
+    const trimmed = value.trim();
+    if(pageTranslations[trimmed]) return value.replace(trimmed, pageTranslations[trimmed]);
+    if(longTranslations[trimmed]) return value.replace(trimmed, longTranslations[trimmed]);
+
+    let translated = value;
+    const replacements = [
+      [/Sva prava zadržana\./g,'All rights reserved.'],
+      [/Proširena sekcija #(\d+)/g,'Expanded section #$1'],
+      [/Podtema (\d+)/g,'Subtopic $1'],
+      [/Ovaj dodatak sadrži kompletan, detaljni opis strukture, ciljeva i vizualnih elemenata koja produbljuju priču\./g,'This added section contains a complete, detailed description of the structure, goals and visual elements that expand the story.'],
+      [/Ovo su duži opisi sa primjerima, referencama i dodatnim uputama za posjetitelje zainteresovane za rad\./g,'These are longer descriptions with examples, references and additional guidance for visitors interested in the work.'],
+      [/\bjanuar\b/g,'January'],[/\bfebruar\b/g,'February'],[/\bmart\b/g,'March'],[/\bapril\b/g,'April'],[/\bmaj\b/g,'May'],[/\bjuni\b/g,'June'],[/\bjuli\b/g,'July'],[/\baugust\b/g,'August'],[/\bseptembar\b/g,'September'],[/\boktobar\b/g,'October'],[/\bnovembar\b/g,'November'],[/\bdecembar\b/g,'December'],
+      [/\bponedjeljak\b/g,'Monday'],[/\butorak\b/g,'Tuesday'],[/\bsrijeda\b/g,'Wednesday'],[/\bčetvrtak\b/g,'Thursday'],[/\bpetak\b/g,'Friday'],[/\bsubota\b/g,'Saturday'],[/\bnedjelja\b/g,'Sunday'],
+      [/Nema objava još\./g,'No posts yet.'],
+      [/Prva vijest će se pojaviti ovdje odmah nakon što je objaviš\./g,'The first news article will appear here as soon as it is published.'],
+      [/Prostor za vijesti je spreman/g,'The news area is ready'],
+      [/Objave će se ovdje prikazivati kao najnovije i važno\./g,'Posts will appear here as the latest and most important.'],
+      [/Nema srodnih vijesti za prikazivanje\./g,'No related news to display.'],
+      [/Nema pronađenih vijesti\./g,'No news articles found.'],
+      [/Pokušajte promijeniti filtere ili pretragu\./g,'Try changing the filters or search.'],
+      [/Poništi sve filtere/g,'Reset all filters'],
+      [/Detaljan sadržaj vijesti uskoro će biti dostupan\./g,'The full news article will be available soon.'],
+      [/Nema draftova\./g,'No drafts.'],
+      [/Učitaj/g,'Load'],
+      [/Obriši/g,'Delete'],
+      [/Uredi/g,'Edit'],
+      [/Nema sadržaja za kopiranje/g,'There is no content to copy'],
+      [/Broj kopiran u clipboard/g,'Phone number copied'],
+      [/Email kopiran u clipboard/g,'Email address copied'],
+      [/Kopiranje nije uspjelo/g,'Copying failed'],
+      [/Podaci sačuvani lokalno\./g,'Data saved locally.'],
+      [/Za odabrani datum trenutno nema planiranih aktivnosti\./g,'There are currently no planned activities for the selected date.'],
+      [/Aktivnosti trenutno nisu dostupne\./g,'Activities are currently unavailable.'],
+      [/Kalendar trenutno nije dostupan\. Pokušaj ponovo kasnije\./g,'The calendar is currently unavailable. Please try again later.'],
+      [/Prijavi se putem forme/g,'Register through the form'],
+      [/objavljenih aktivnosti/g,'published activities'],
+      [/min čitanja/g,'min read']
+    ];
+    replacements.forEach(([pattern,replacement])=>{ translated = translated.replace(pattern,replacement); });
+    return translated;
+  }
+
+  function translateTextNode(node){
+    if(!originalText.has(node)) originalText.set(node,node.textContent);
+    const original = originalText.get(node);
+    node.textContent = language === 'en' ? translateText(original) : original;
+  }
+
+  function translateAttributes(root=document){
+    qa('[placeholder]',root).forEach(el=>{
+      if(!originalAttributes.has(el)) originalAttributes.set(el,{});
+      const stored = originalAttributes.get(el);
+      if(!stored.placeholder) stored.placeholder = el.placeholder;
+      const placeholders = {
+        'Kako da te oslovimo?':'How should we address you?',
+        'ime@primjer.ba':'name@example.com',
+        '+387 ...':'+387 …',
+        'Napiši nam nekoliko detalja o svom upitu ili ideji...':'Write a few details about your question or idea…',
+        'Naziv organizacije ili kompanije':'Organisation or company name',
+        'Ime i prezime':'Full name',
+        'ime i prezime':'Full name',
+        'tvoj@email.com':'your@email.com',
+        'Pretraži vijesti po naslovu...':'Search news by title…',
+        'Pretraži ime, email ili poruku':'Search name, email or message'
+      };
+      el.placeholder = language === 'en'
+        ? (placeholders[stored.placeholder] || translateText(stored.placeholder))
+        : stored.placeholder;
+    });
+
+    qa('[aria-label],[title],[alt]',root).forEach(el=>{
+      if(!originalAttributes.has(el)) originalAttributes.set(el,{});
+      const stored = originalAttributes.get(el);
+      ['aria-label','title','alt'].forEach(attribute=>{
+        if(!el.hasAttribute(attribute)) return;
+        if(!stored[attribute]) stored[attribute] = el.getAttribute(attribute);
+        el.setAttribute(attribute,language === 'en' ? translateText(stored[attribute]) : stored[attribute]);
+      });
+    });
+  }
+
+  function translateRoot(root=document){
+    const walker = document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while(walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(node=>{
+      if(node.parentElement?.closest('script,style')) return;
+      translateTextNode(node);
+    });
+    translateAttributes(root);
+  }
+
+  function applyLanguage(nextLanguage){
+    language = nextLanguage;
+    document.documentElement.lang = language === 'en' ? 'en' : 'bs';
+    translateRoot(document);
+    const code = q('.language-code',toggle);
+    if(code) code.textContent = language === 'en' ? 'BS' : 'EN';
+    toggle.setAttribute('aria-pressed',String(language === 'en'));
+    toggle.setAttribute('aria-label',language === 'en' ? 'Prebacite na bosanski' : 'Switch to English');
+    toggle.title = language === 'en' ? 'Prebacite na bosanski' : 'Switch to English';
+    document.title = language === 'en'
+      ? 'Savez Mladih — Zelene Beretke — Stari Grad'
+      : 'Savez Mladih - Zelene Beretke — Stari Grad';
+    document.dispatchEvent(new CustomEvent('languagechange',{detail:{language}}));
+    try{ localStorage.setItem('site_language',language); }catch(error){}
+  }
+
+  toggle.addEventListener('click',()=>applyLanguage(language === 'bs' ? 'en' : 'bs'));
+  applyLanguage(language);
+
+  if('MutationObserver' in window){
+    let frame = 0;
+    const observer = new MutationObserver(mutations=>{
+      if(language !== 'en') return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(()=>{
+        mutations.forEach(mutation=>{
+          mutation.addedNodes.forEach(node=>{
+            if(node.nodeType === Node.TEXT_NODE) translateTextNode(node);
+            else if(node.nodeType === Node.ELEMENT_NODE) translateRoot(node);
+          });
+          if(mutation.type === 'characterData') translateTextNode(mutation.target);
+          if(mutation.type === 'attributes') translateAttributes(mutation.target);
+        });
+      });
+    });
+    observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['placeholder','aria-label','title','alt']});
+  }
 }
 
 function qa(sel, parent=document){return Array.from(parent.querySelectorAll(sel))}
 function on(el, ev, cb){el.addEventListener(ev, cb)}
 function off(el, ev, cb){el.removeEventListener(ev, cb)}
 
+const pageTranslations = {
+  'Meni':'Menu','Početna':'Home','O nama':'About us','Naša misija':'Our mission','Naš tim':'Our team','Galerija':'Gallery','Vijesti':'News','Partnerstvo':'Partnership','Kontakt':'Contact',
+  'Saznaj više':'Learn more','Šta radimo':'What we do','Naši principi':'Our principles','Obrazovanje':'Education','Volonterizam':'Volunteering','Očuvanje':'Preservation',
+  'Vizuelna priča':'Visual story','Zabilježeni trenuci druženja, učenja, obuke i zajedničkog rada.':'Recorded moments of fellowship, learning, training and teamwork.',
+  'Pogledaj sve fotografije':'View all photographs','Terenska obuka':'Field training','Praktične aktivnosti na terenu':'Hands-on field activities',
+  'Torta saveza':'Association cake','Zajednički trenuci i obilježavanje':'Shared moments and celebrations','Radni sastanak':'Working meeting','Razgovor i planiranje aktivnosti':'Discussion and activity planning',
+  'Članovi saveza na terenskoj obuci':'Association members during field training',
+  'Torta sa obilježjima Saveza mladih Zelene beretke':'Cake bearing the insignia of Savez Mladih Zelene Beretke',
+  'Radni sastanak članova saveza':'Working meeting of association members',
+  'Članovi na zajedničkom sastanku':'Members at a joint meeting',
+  'Članovi saveza tokom sastanka':'Association members during a meeting',
+  'Članovi saveza na zajedničkom druženju':'Association members at a joint gathering',
+  'Članovi tokom terenske aktivnosti':'Members during field activities',
+  'Posjeta muzejskoj postavci':'Visit to the museum exhibition',
+  'Članovi u muzejskoj postavci':'Members in the museum exhibition',
+  'Zajednička posjeta muzeju':'Joint museum visit',
+  'Članovi razgledaju muzejsku izložbu':'Members viewing the museum exhibition',
+  'Historijski grb u muzejskoj postavci':'Historical coat of arms in the museum exhibition',
+  'Obilježavanje sjećanja na mezarju':'Commemoration at the memorial cemetery',
+  'Članovi saveza na zajedničkoj aktivnosti':'Association members at a joint activity',
+  'Članovi predstavljaju obilježje saveza':'Members presenting the association insignia',
+  'Večernje druženje članova uz vatru':'Evening gathering of members around a fire',
+  'Ekipa tokom praktične obuke':'Team during practical training',
+  'Članovi saveza nakon terenske obuke':'Association members after field training',
+  'Zajedničko planiranje i druženje':'Joint planning and socialising','Razgovor članova':'Members’ discussion','Razmjena ideja i iskustava':'Exchange of ideas and experiences',
+  'Druženje članova':'Members’ gathering','Susret članova u prijateljskoj atmosferi':'Members meeting in a friendly atmosphere',
+  'Aktivnosti na terenu':'Field activities','Obuka i zajedničko djelovanje':'Training and joint action','Posjeta muzeju':'Museum visit',
+  'Upoznavanje s historijskim naslijeđem':'Discovering historical heritage','Učenje kroz historijske postavke':'Learning through historical exhibits',
+  'Muzejska postavka':'Museum exhibition','Čuvanje sjećanja i naslijeđa':'Preserving memory and heritage','Historijska izložba':'Historical exhibition',
+  'Edukativna posjeta muzeju':'Educational museum visit','Muzejsko naslijeđe':'Museum heritage','Detalj iz historijske postavke':'Detail from a historical exhibition',
+  'Odavanje počasti':'Paying respects','Sjećanje i poštovanje':'Remembrance and respect','Zajednička aktivnost':'Joint activity',
+  'Angažman članova na terenu':'Members’ engagement in the field','Obilježja saveza':'Association insignia','Ponos i zajedništvo':'Pride and unity',
+  'Druženje na terenu':'Field gathering','Večernji predah nakon aktivnosti':'Evening rest after activities','Praktična obuka':'Practical training',
+  'Vježba i timska saradnja':'Exercise and teamwork','Timski rad':'Teamwork','Zajedništvo i podrška':'Community and support',
+  'Kontaktiraj nas':'Contact us','Poruka ili prijedlog saradnje':'Message or partnership proposal','O čemu nam pišeš?':'What would you like to write about?',
+  'Opći upit':'General inquiry','Saradnja i partnerstvo':'Cooperation and partnership','Ime i prezime':'Full name','Email adresa':'Email address','Telefon':'Phone',
+  '(opciono)':'(optional)','Poruka':'Message','Do 3.000 znakova':'Up to 3,000 characters','Pošalji poruku':'Send message',
+  'Pročitaj kako obrađujemo podatke':'Read how we process data','Ostavite ovo polje prazno':'Leave this field empty','Odgovaramo čim budemo u mogućnosti.':'We respond as soon as possible.',
+  'Predsjednik i komandant':'President and Commander','Komadant saveza, vodi tim i strategiju u svim aktivnostima.':'The association commander leads the team and strategic planning for all activities.',
+  'Načelnik za sport':'Head of Sport','Zamjenik predsjednika i sekretar':'Vice-President and Secretary',
+  'Održava komunikaciju, organizuje dokumentaciju i pomaže u svakodnevnom funkcionisanju saveza.':'He maintains communication, organises documentation and supports the association’s day-to-day operations.',
+  'Student fakulteta DIF za sport. Pomaže u vođenju tim aktivnosti i predstavlja savez u važnim inicijativama. Odgovoran je za organizaciju sportskih aktivnosti i upravljanje teretanom.':
+  'A student at the Faculty of Sport and Physical Education. He helps lead team activities and represents the association in important initiatives. He is responsible for organising sports activities and managing the gym.',
+  'Ako želiš da se uključiš, postavi pitanje ili pošalješ prijedlog — javimo ti se. Poruke stižu i direktno na naš email.':
+  'If you would like to get involved, ask a question or submit a proposal, we will respond to you. Messages are sent directly to our email.',
+  'Za brze upite i prijave':'For quick questions and applications','Lokacija':'Location','Sjedište':'Headquarters','Nazovi nas':'Call us','Kontakt telefoni':'Phone numbers',
+  'Organizacija ili ustanova':'Organisation or institution','Vrsta saradnje':'Type of cooperation','Odaberi vrstu saradnje':'Choose a type of cooperation',
+  'Poslovno partnerstvo':'Business partnership','Medijska saradnja':'Media cooperation','Sponzorstvo':'Sponsorship','Marketing i promocija':'Marketing and promotion',
+  'Tehnološka saradnja':'Technology cooperation','Projektna saradnja':'Project cooperation','Organizacija događaja':'Event organisation','Drugo':'Other',
+  'Oblast saradnje':'Area of cooperation','Odaberi oblast':'Choose an area','Obrazovanje i mladi':'Education and youth',
+  'Zajednica i civilno društvo':'Community and civil society','Kultura i umjetnost':'Culture and arts','Sport i rekreacija':'Sport and recreation',
+  'Humanitarne i društvene akcije':'Humanitarian and social activities','Ekologija i zaštita okoliša':'Ecology and environmental protection',
+  'Tehnologija i inovacije':'Technology and innovation','Mediji i komunikacije':'Media and communications','E-mail adresa':'Email address',
+  'Broj telefona':'Phone number','Web stranica ili profil organizacije':'Organisation website or profile','Pošalji prijedlog za saradnju':'Send partnership proposal',
+  'Naš tim će vam se javiti.':'Our team will contact you.',
+  'Partnerstvo i podrška':'Partnership and support','Gradimo bolju zajednicu zajedno':'Building a better community together','Zajednički projekti':'Joint projects',
+  'Resursi i logistika':'Resources and logistics','Znanje i volontiranje':'Knowledge and volunteering','Ideje pretvaramo u akciju':'We turn ideas into action',
+  'Podrška prema stvarnoj potrebi':'Support based on real needs','Svako može doprinijeti':'Everyone can contribute','Imaš prijedlog?':'Do you have a proposal?',
+  'Hajde da razgovaramo o saradnji.':'Let us discuss cooperation.','Pošalji nam osnovne informacije, a mi ćemo ti se javiti.':'Send us the basic information and we will get back to you.',
+  'Predloži saradnju':'Propose cooperation','Događaji':'Events','Događaji i aktivnosti':'Events and activities','Pogledaj planirane aktivnosti i odaberi datum za detalje.':'View planned activities and select a date for details.',
+  'Učitavanje...':'Loading…','Plan aktivnosti':'Activity plan','Odaberi datum':'Select a date','Učitavaju se aktivnosti...':'Loading activities…',
+  'Dan s planiranom aktivnošću':'A day with planned activities','Pon':'Mon','Uto':'Tue','Sri':'Wed','Čet':'Thu','Pet':'Fri','Sub':'Sat','Ned':'Sun',
+  'Dani u mjesecu':'Days of the month','Prethodni mjesec':'Previous month','Sljedeći mjesec':'Next month','Prethodni mjesec':'Previous month',
+  'Vijesti i aktivnosti':'News and activities','Najnovije':'Latest','Prostor za vijesti':'News area','Aktualno':'Current','Najnovije prvo':'Newest first',
+  'Najstarije prvo':'Oldest first','Samo udarne vijesti':'Featured news only','Kategorije vijesti':'News categories','Sve':'All',
+  '📌 Obavještenje':'📌 Announcement','🤝 Humanitarna akcija':'🤝 Humanitarian action','⚽ Aktivnosti i Sport':'⚽ Activities and sport','📜 Historija':'📜 History',
+  '⚽ Aktivnosti i sport':'⚽ Activities and sport',
+  'Historija i sjećanje':'History and remembrance','Ratno naslijeđe':'Wartime legacy','Tradicija i identitet':'Tradition and identity','Obrazovanje i budućnost':'Education and the future',
+  'Hronologija: od rata do danas':'Chronology: from war to today','1991.':'1991','1992.':'1992','april 1992.':'April 1992','18. mart 1994.':'18 March 1994',
+  'juli 1995.':'July 1995','1995.':'1995','Nakon rata.':'After the war','Danas.':'Today',
+  'januar':'January','februar':'February','mart':'March','april':'April','maj':'May','juni':'June','juli':'July','august':'August','septembar':'September','oktobar':'October','novembar':'November','decembar':'December',
+  'ponedjeljak':'Monday','utorak':'Tuesday','srijeda':'Wednesday','četvrtak':'Thursday','petak':'Friday','subota':'Saturday','nedjelja':'Sunday',
+  'Brzi odgovori':'Quick answers','Često postavljana pitanja':'Frequently asked questions','Jasno i transparentno':'Clear and transparent',
+  'Kako postupamo s tvojim podacima':'How we process your data','Šta prikupljamo?':'What do we collect?','Zašto ih koristimo?':'Why do we use it?',
+  'Ko može pristupiti?':'Who can access it?','Koliko dugo se čuvaju?':'How long is it retained?','Tvoja prava':'Your rights',
+  'Želiš uvid, ispravku ili brisanje?':'Would you like access, correction or deletion?','Pošalji zahtjev':'Send request',
+  'Tvoje mišljenje':'Your opinion','Kako možemo biti bolji?':'How can we improve?','Ocjena iskustva':'Experience rating',
+  'Prihvatam obradu ovih podataka radi odgovora i analiziranja povratnih informacija.':'I consent to the processing of this information for a response and feedback analysis.',
+  'Pošalji povratnu informaciju':'Send feedback','Ostanimo povezani':'Let us stay connected','Prijava na newsletter':'Newsletter subscription',
+  'Najave budućih događaja i radionica':'Announcements of upcoming events and workshops','Izvještaji i fotografije sa akcija':'Reports and photographs from activities',
+  'Važne obavijesti iz zajednice':'Important community updates','Novi sadržaji':'New content','1 poruka mjesečno':'One message per month',
+  'Slažem se primati obavijesti i prihvatam politiku privatnosti':'I agree to receive updates and accept the privacy policy','Prijavi se':'Subscribe',
+  'Možeš se odjaviti u bilo kojem trenutku — u svakoj poruci nalazi se link za odjavu.':'You may unsubscribe at any time using the link in every message.',
+  'Pročitaj informacije o privatnosti.':'Read the privacy information.','Posjetite nas / Naša lokacija':'Visit us / Our location',
+  'NAŠA LOKACIJA':'OUR LOCATION','Obala Kulina bana 24/1, 71000 Sarajevo':'Obala Kulina bana 24/1, 71000 Sarajevo','Otvori u Google Maps':'Open in Google Maps',
+  'Privatnost i kolačići':'Privacy and cookies','Neophodni samo':'Necessary only','Prihvati sve':'Accept all','Detalji o privatnosti':'Privacy details',
+  'Pratite naš rad':'Follow our work','Česta pitanja':'Frequently asked questions','Privatnost':'Privacy','Sva prava zadržana.':'All rights reserved.',
+  '©':'©',
+  'Vijest':'News','Naslov':'Title','Datum':'Date','Kopiraj Link':'Copy link','Pročitajte i ovo':'Read also','Nazad':'Back','Povezane vijesti':'Related news',
+  'Dijeli link':'Share link','Sviđa mi se':'Like','Volim':'Love','Popularno':'Popular','Zatvori vijest':'Close news',
+  'Uredi vijest':'Edit news','Obriši vijest':'Delete news','Uredi':'Edit','Obriši':'Delete','Učitaj više':'Load more','Bez naslova':'Untitled','Nedavno':'Recently'
+};
+
+const longTranslations = {
+  'Sekcija Saveza mladih „Zelene beretke“ Stari Grad djeluje u okviru Udruženja „Bosnae – Zelene beretke“ Općine Stari Grad Sarajevo s ciljem okupljanja mladih, očuvanja kulture sjećanja i njegovanja vrijednosti odbrane Bosne i Hercegovine.':
+  'The Stari Grad section of Savez Mladih “Zelene beretke” operates within the “Bosnae – Zelene beretke” Association of Sarajevo’s Stari Grad Municipality, with the aim of bringing young people together, preserving remembrance culture and nurturing the values of Bosnia and Herzegovina’s defence.',
+  'Članovi Sekcije učestvuju u obilježavanju značajnih historijskih datuma, posjećuju spomen-obilježja, organizuju predavanja, radionice i humanitarne akcije te sarađuju s boračkim udruženjima, obrazovnim ustanovama i drugim organizacijama mladih.':
+  'Association members take part in commemorations of important historical dates, visit memorial sites, organise lectures, workshops and humanitarian activities, and cooperate with veterans’ associations, educational institutions and other youth organisations.',
+  'Kroz edukativne, kulturne, humanitarne i patriotske aktivnosti, nastojimo prenijeti historijske činjenice i razvijati svijest o značaju slobode, zajedništva i odgovornosti prema društvu.':
+  'Through educational, cultural, humanitarian and patriotic activities, we strive to communicate historical facts and promote awareness of freedom, community and responsibility toward society.',
+  'Svojim radom doprinosimo očuvanju tradicije „Zelenih beretki“, promovišući patriotizam, solidarnost i aktivno učešće mladih u društvenom životu lokalne zajednice.':
+  'Through our work, we contribute to preserving the tradition of “Zelenih beretki” by promoting patriotism, solidarity and active participation by young people in local community life.',
+  'Naša misija je osnaživanje mladih kroz obrazovanje, volonterizam i očuvanje kulturne baštine. Kroz praktične projekte i saradnju sa lokalnim institucijama radimo na stvaranju sigurnog, održivog i povezanog grada.':
+  'Our mission is to empower young people through education, volunteering and cultural heritage preservation. Through practical projects and cooperation with local institutions, we work toward creating a safe, sustainable and connected city.',
+  'Radionice, seminari i praktične vještine za mlade u zajednici.':'Workshops, seminars and practical skills for young people in the community.',
+  'Redovne akcije čišćenja, pomoć ugroženima i humanitarne inicijative.':'Regular clean-up activities, assistance to vulnerable people and humanitarian initiatives.',
+  'Projekti za zaštitu istorijskih lokaliteta i kulturne baštine Stari Grad.':'Projects for protecting historic sites and the cultural heritage of Stari Grad.',
+  'Naš tim čine ljudi koje povezuje odgovornost, tradicija i želja da aktivno doprinose zajednici. Zajedno rade na očuvanju vrijednosti saveza i realizaciji njegovih aktivnosti.':
+  'Our team consists of people united by responsibility, tradition and a desire to contribute actively to the community. They work together to preserve the association’s values and carry out its activities.',
+  'Otvoreni smo za saradnju s organizacijama, ustanovama i ljudima koji žele podržati mlade i korisne aktivnosti u Starom Gradu.':
+  'We are open to cooperation with organisations, institutions and individuals who wish to support young people and useful activities in Stari Grad.',
+  'Pokrenimo aktivnosti koje mladima donose priliku za učenje, povezivanje i doprinos lokalnoj zajednici.':
+  'Let us organise activities that give young people opportunities to learn, connect and contribute to the local community.',
+  'Podrška može biti oprema, prostor, materijal ili drugi resursi — uvijek uz prethodni dogovor o potrebama.':
+  'Support may include equipment, space, materials or other resources—always arranged in advance according to the identified needs.',
+  'Podijeli iskustvo, održi radionicu ili se uključi svojim vremenom i vještinama.':'Share your experience, lead a workshop or contribute through your time and skills.',
+  'Pratite najnovije akcije, izvještaje sa terena i objave povezane sa radom Saveza.':'Follow our latest activities, field reports and posts related to the association’s work.',
+  'Pošalji nam pitanje, ideju za zajednički projekat ili prijedlog aktivnosti. Odgovorit ćemo na email koji ostaviš.':
+  'Send us a question, a joint-project idea or an activity proposal. We will respond to the email address you provide.',
+  'Rat u Bosni i Hercegovini najčešće se datira od 1992. do 1995. godine. Godina 1991. označava širi raspad Jugoslavije i kontekst u kojem su događaji uslijedili. Sjećanje na prošlost čuvamo uz poštovanje prema svim žrtvama i odgovornost prema budućnosti.':
+  'The war in Bosnia and Herzegovina is generally dated from 1992 to 1995. The year 1991 marks the wider breakup of Yugoslavia and the context in which the events unfolded. We preserve the memory of the past with respect for all victims and responsibility toward the future.',
+  'Podijeli utisak o radu Saveza, događajima ili našem sajtu. Povratne informacije pomažu nam da biramo korisnije aktivnosti.':
+  'Share your impression of the association’s work, events or website. Feedback helps us choose more useful activities.',
+  'Prijavi se da primaš najave događaja, izvještaje sa akcija i novosti iz našeg rada.':'Subscribe to receive event announcements, reports from activities and news about our work.',
+  'Neophodni kolačići čuvaju osnovne postavke sajta. Analitički sadržaj aktivirat ćemo tek uz tvoju saglasnost.':
+  'Necessary cookies preserve basic website settings. Analytical content will be enabled only with your consent.',
+  'Pronađi odgovor ili nam pošalji pitanje ako ti treba dodatno pojašnjenje.':'Find an answer or send us a question if you need further clarification.',
+  'Ko može predložiti saradnju?':'Who can propose cooperation?',
+  'Organizacije, ustanove, neformalne grupe i pojedinci mogu predložiti ideju. U kontakt formi odaberi „Saradnja i partnerstvo“ i ukratko opiši prijedlog.':
+  'Organisations, institutions, informal groups and individuals can propose an idea. In the contact form, select “Cooperation and partnership” and briefly describe your proposal.',
+  'Kako mogu podržati aktivnosti?':'How can I support activities?',
+  'Možeš ponuditi znanje, volontiranje, prostor, opremu ili drugi resurs. Za finansijsku podršku prvo nam se javi da dogovorimo provjerene detalje — na stranici ne objavljujemo neprovjerene podatke za uplatu.':
+  'You can offer knowledge, volunteering, space, equipment or another resource. For financial support, contact us first so we can agree on verified details; we do not publish unverified payment information on this website.',
+  'Da li su aktivnosti besplatne?':'Are the activities free of charge?',
+  'Većina naših aktivnosti je besplatna za učesnike. Ako pojedina aktivnost ima posebne uslove ili troškove, informacije će biti objavljene uz njenu najavu.':
+  'Most of our activities are free for participants. If an activity has special conditions or costs, details will be published with its announcement.',
+  'Kako mogu donirati opremu ili materijal?':'How can I donate equipment or materials?',
+  'Pošalji nam poruku s kratkim opisom ponuđene opreme ili materijala. Javit ćemo ti se da provjerimo potrebe i dogovorimo preuzimanje.':
+  'Send us a message with a brief description of the equipment or materials offered. We will contact you to verify the need and arrange collection.',
+  'Kako se uključiti kao volonter/ka?':'How can I get involved as a volunteer?',
+  'Javi nam svoje interese i vještine preko kontakt forme. Kada pripremamo aktivnost za koju je potrebna pomoć, možemo ti se javiti s detaljima.':
+  'Tell us about your interests and skills through the contact form. When we prepare an activity that needs assistance, we may contact you with the details.',
+  'Kada ću dobiti odgovor na poruku?':'When will I receive a response?',
+  'Odgovaramo čim budemo u mogućnosti na email koji ostaviš u formi. Trenutno ne garantujemo fiksni rok odgovora.':
+  'We respond as soon as possible to the email address you provide in the form. We do not currently guarantee a fixed response time.',
+  'Kako tražiti uvid ili brisanje kontaktne poruke?':'How can I request access to or deletion of a contact message?',
+  'Pošalji zahtjev na naš kontaktni email i navedi dovoljno informacija da možemo pronaći poruku. Više detalja je u':'Send a request to our contact email and provide enough information for us to find the message. More details are in',
+  'informacijama o privatnosti':'the privacy information',
+  'Kako mogu saznati više o događaju?':'How can I learn more about an event?',
+  'Prati naše objave i društvene mreže. Za pitanje o konkretnoj aktivnosti pošalji nam poruku s njenim nazivom.':
+  'Follow our posts and social media channels. For a question about a specific activity, send us a message with the activity name.',
+  'Ove informacije opisuju kako se trenutno obrađuju podaci poslani putem kontakt forme i newsletter prijave.':
+  'This information explains how data submitted through the contact form and newsletter sign-up is currently processed.',
+  'Za kontakt: ime, email i tekst poruke, te opcionalno telefon, organizaciju i prijedlog datuma. Za newsletter: email i, ako ga uneseš, ime.':
+  'For contact inquiries: name, email and message text, plus optionally a phone number, organisation and proposed date. For the newsletter: email and, if provided, name.',
+  'Kontakt podatke koristimo da odgovorimo na tvoj upit i dogovorimo predloženu aktivnost. Newsletter email koristimo za slanje obavijesti nakon prijave.':
+  'We use contact details to respond to your inquiry and arrange the proposed activity. We use newsletter email addresses to send updates after sign-up.',
+  'Pristup imaju osobe zadužene za obradu upita. Kontaktne poruke i newsletter prijave čuvaju se u našoj sigurnoj bazi podataka, a email obavijesti šalju se putem podešene usluge za organizaciju.':
+  'Access is limited to people responsible for handling inquiries. Contact messages and newsletter subscriptions are stored in our secure database, and email updates are sent through our configured organisational service.',
+  'Kontaktne poruke se trenutno ne brišu automatski i ostaju sačuvane dok ih ovlaštena osoba ručno ne ukloni. Newsletter prijavu možeš ukloniti odjavom putem linka u poruci.':
+  'Contact messages are not currently deleted automatically and remain stored until an authorised person removes them manually. You can unsubscribe from the newsletter using the link in each message.',
+  'Nema automatskog roka za brisanje kontaktnih poruka':'There is no automatic deletion period for contact messages',
+  'Pošalji nam zahtjev emailom. Napiši koju poruku ili podatke želiš da pronađemo.':'Send us an email request. State which message or data you want us to find.',
+  'Ne šalji osjetljive podatke koji nisu potrebni za tvoj upit. Ako se način obrade promijeni, ažurirat ćemo ove informacije.':
+  'Do not send sensitive information that is not necessary for your inquiry. If our processing method changes, we will update this information.',
+  'Svaka dobra ideja počinje razgovorom.':'Every good idea starts with a conversation.',
+  'Predstavi nam svoju ideju — zajedno ćemo vidjeti šta je moguće.':'Present your idea—we will explore what is possible together.',
+  'Pratite najnovije akcije, izvještaje sa terena i objave povezane sa radom Saveza.':'Follow our latest activities, field reports and posts related to the association’s work.',
+  'Rat je ostavio dubok trag u kolektivnom sjećanju, a mi ga ne koristimo za podjelu nego za učenje, poštovanje i jačanje solidarnosti.':
+  'The war left a deep mark on collective memory. We do not use it for division, but for learning, respect and strengthening solidarity.',
+  'Savez Mladih Zelene Beretke nosi simbolički i kulturni značaj povezivanja mladih s vrijednostima discipline, domoljublja i zajedništva.':
+  'Savez Mladih Zelene Beretke carries the symbolic and cultural importance of connecting young people with the values of discipline, patriotism and community.',
+  'Naš cilj nije samo čuvati sjećanje, nego ga pretvoriti u edukaciju, društvenu odgovornost i spremnost za pomoć drugima.':
+  'Our goal is not only to preserve memory, but to turn it into education, social responsibility and readiness to help others.',
+  'Produbljuje se kriza i raspad Socijalističke Federativne Republike Jugoslavije. Slovenija i Hrvatska proglašavaju nezavisnost 25. juna. Ovo je širi kontekst; rat u BiH uglavnom se datira od 1992. do 1995. godine.':
+  'The crisis deepened and the Socialist Federal Republic of Yugoslavia began to dissolve. Slovenia and Croatia declared independence on 25 June. This is the wider context; the war in Bosnia and Herzegovina is generally dated from 1992 to 1995.',
+  'Na referendumu 29. februara i 1. marta većina birača koji su glasali podržala je nezavisnost BiH. Evropska zajednica priznala je BiH 6. aprila, a Sjedinjene Američke Države 7. aprila. U aprilu počinje rat; 22. maja BiH postaje članica Ujedinjenih nacija.':
+  'In the referendum held on 29 February and 1 March, a majority of participating voters supported the independence of Bosnia and Herzegovina. The European Community recognised Bosnia and Herzegovina on 6 April, followed by the United States on 7 April. The war began in April, and Bosnia and Herzegovina became a United Nations member on 22 May.',
+  'Počinje opsada Sarajeva. Završava se u februaru 1996. godine; civili grada godinama su bili izloženi granatiranju i snajperskoj vatri.':
+  'The siege of Sarajevo begins. It ends in February 1996, after the city’s civilians had endured years of shelling and sniper fire.',
+  'Potpisan je Vašingtonski sporazum, kojim je okončan bošnjačko-hrvatski sukob i uspostavljena Federacija Bosne i Hercegovine.':
+  'The Washington Agreement is signed, ending the Bosniak-Croat conflict and establishing the Federation of Bosnia and Herzegovina.',
+  'Nakon pada zaštićene zone UN-a Srebrenice, ubijeno je više od 8.000 bošnjačkih muškaraca i dječaka. Međunarodni sudovi utvrdili su da zločini počinjeni u Srebrenici predstavljaju genocid.':
+  'After the fall of the UN-protected Srebrenica enclave, more than 8,000 Bosniak men and boys were killed. International courts have established that the crimes committed in Srebrenica constitute genocide.',
+  'Opći okvirni sporazum za mir parafiran je u Daytonu 21. novembra, a potpisan u Parizu 14. decembra. Sporazum je zaustavio rat i uspostavio ustavni okvir poslijeratne Bosne i Hercegovine.':
+  'The General Framework Agreement for Peace was initialled in Dayton on 21 November and signed in Paris on 14 December. The agreement ended the war and established the constitutional framework of post-war Bosnia and Herzegovina.',
+  'Dejtonski sporazum garantuje pravo izbjeglica i raseljenih osoba na povratak u domove. Obnova i oporavak zajednica ostali su dugotrajan proces.':
+  'The Dayton Agreement guarantees refugees and displaced persons the right to return to their homes. Reconstruction and community recovery remain a long-term process.',
+  'BiH nastavlja graditi mir i jačati institucije. Ustavni okvir predviđa dva entiteta; Brčko distrikt uspostavljen je nakon arbitražnog postupka. BiH ima status kandidatkinje za članstvo u Evropskoj uniji, a Evropsko vijeće je u martu 2024. odlučilo otvoriti pristupne pregovore. Važno je njegovati kulturu sjećanja, obrazovanje i solidarnost.':
+  'Bosnia and Herzegovina continues to build peace and strengthen its institutions. The constitutional framework provides for two entities, and the Brčko District was established after arbitration. Bosnia and Herzegovina is a candidate for European Union membership, and the European Council decided in March 2024 to open accession negotiations. It remains important to preserve a culture of remembrance, education and solidarity.'
+};
+
 // DOM ready
 document.addEventListener('DOMContentLoaded', function(){
+  initPageLanguage();
   initYear();
   initNavToggle();
   initSmoothLinks();
@@ -424,11 +760,20 @@ function initContactCopyButtons(){
 
 function initNewsManager(){
   const CATEGORY_LABELS = {
-    obavjestenje: '📌 Obavještenje',
-    humanitarna: '🤝 Humanitarna akcija',
-    aktivnosti: '⚽ Aktivnosti i Sport',
-    historija: '📜 Historija'
+    obavjestenje: document.documentElement.lang === 'en' ? '📌 Announcement' : '📌 Obavještenje',
+    humanitarna: document.documentElement.lang === 'en' ? '🤝 Humanitarian action' : '🤝 Humanitarna akcija',
+    aktivnosti: document.documentElement.lang === 'en' ? '⚽ Activities and sport' : '⚽ Aktivnosti i Sport',
+    historija: document.documentElement.lang === 'en' ? '📜 History' : '📜 Historija'
   };
+  function localizedNewsText(item, field){
+    if(document.documentElement.lang !== 'en') return item[field] || '';
+    const fields = {
+      title: ['naslov_en','title_en'],
+      body: ['sadrzaj_en','body_en','content_en']
+    };
+    for(const key of fields[field] || []) if(item[key]) return item[key];
+    return item[field] || '';
+  }
   const form = q('#news-form');
   const list = q('#news-list');
   const highlight = q('#news-highlight');
@@ -491,10 +836,11 @@ function initNewsManager(){
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'news-related-card';
-      const imgHtml = relatedItem.image_url ? `<img src="${relatedItem.image_url}" alt="${escapeHtml(relatedItem.title || 'Vijest')}">` : '';
+      const relatedTitle = localizedNewsText(relatedItem,'title') || relatedItem.title || 'Vijest';
+      const imgHtml = relatedItem.image_url ? `<img src="${relatedItem.image_url}" alt="${escapeHtml(relatedTitle)}">` : '';
       const label = relatedItem.category_label || (CATEGORY_LABELS[relatedItem.category] || relatedItem.category || 'Vijest');
       const date = relatedItem.created_at || 'Nedavno';
-      card.innerHTML = `${imgHtml}<strong>${escapeHtml(relatedItem.title || 'Vijest')}</strong><span>${escapeHtml(label)} • ${escapeHtml(date)}</span>`;
+      card.innerHTML = `${imgHtml}<strong>${escapeHtml(relatedTitle)}</strong><span>${escapeHtml(label)} • ${escapeHtml(date)}</span>`;
       card.addEventListener('click', function () {
         openNewsModal(relatedItem);
       });
@@ -517,8 +863,8 @@ function initNewsManager(){
     const readTime = q('#news-modal-readtime');
     const wordCount = String(item.body || '').trim().split(/\s+/).filter(Boolean).length;
 
-    title.textContent = item.title || '';
-    body.innerHTML = formatNewsBody(item.body || '');
+    title.textContent = localizedNewsText(item,'title') || item.title || '';
+    body.innerHTML = formatNewsBody(localizedNewsText(item,'body') || item.body || '');
     cat.textContent = item.category_label || (item.category || 'Vijest');
     date.textContent = item.created_at || '';
     if(readTime) readTime.textContent = `⏱ ${Math.max(1, Math.ceil(wordCount / 200))} min čitanja`;
@@ -528,7 +874,7 @@ function initNewsManager(){
 
     if(item.image_url){
       const img = document.createElement('img');
-      img.src = item.image_url; img.alt = item.title || '';
+      img.src = item.image_url; img.alt = localizedNewsText(item,'title') || item.title || '';
       imgWrap.appendChild(img);
     }
 
@@ -694,13 +1040,13 @@ function initNewsManager(){
     const left = document.createElement('div'); left.className = 'news-highlight-content';
     const right = document.createElement('div'); right.className = 'news-highlight-thumb';
     const h4 = document.createElement('h4');
-    h4.innerHTML = `${escapeHtml(latest.title || 'Nova vijest')}${humanCat?('<span class="news-category">'+escapeHtml(humanCat)+'</span>'):''}`;
-    const p = document.createElement('p'); p.textContent = latest.body || '';
+    h4.innerHTML = `${escapeHtml(localizedNewsText(latest,'title') || latest.title || 'Nova vijest')}${humanCat?('<span class="news-category">'+escapeHtml(humanCat)+'</span>'):''}`;
+    const p = document.createElement('p'); p.textContent = localizedNewsText(latest,'body') || latest.body || '';
     const metaP = document.createElement('p'); metaP.className = 'muted'; metaP.textContent = latest.created_at || 'Nedavno objavljeno';
     left.appendChild(h4); left.appendChild(p); left.appendChild(metaP);
     highlight.appendChild(left); highlight.appendChild(right);
     if(latest && latest.image_url){
-      const img = document.createElement('img'); img.src = latest.image_url; img.alt = latest.title || '';
+      const img = document.createElement('img'); img.src = latest.image_url; img.alt = localizedNewsText(latest,'title') || latest.title || '';
       right.appendChild(img);
     }
     if(latest && latest.id){
@@ -728,14 +1074,14 @@ function initNewsManager(){
       // left: content
       const content = document.createElement('div'); content.className = 'news-content';
       const title = document.createElement('h3');
-      title.textContent = item.title || 'Nova vijest';
+      title.textContent = localizedNewsText(item,'title') || item.title || 'Nova vijest';
       if(item.category){
         const human = CATEGORY_LABELS[item.category] || item.category;
         const cat = document.createElement('span'); cat.className = 'news-category'; cat.textContent = human;
         title.appendChild(cat);
       }
       if(item.pinned){ const pb = document.createElement('span'); pb.className='pinned-badge'; pb.textContent='PIN'; title.appendChild(pb); }
-      const body = document.createElement('p'); body.textContent = item.body || '';
+      const body = document.createElement('p'); body.textContent = localizedNewsText(item,'body') || item.body || '';
       const meta = document.createElement('p'); meta.className = 'muted'; meta.textContent = item.created_at || 'Nedavno dodano';
       content.appendChild(title); content.appendChild(body); content.appendChild(meta);
       // actions
@@ -749,7 +1095,7 @@ function initNewsManager(){
       }
       // right: thumbnail
       const thumbWrap = document.createElement('div'); thumbWrap.className = 'news-thumb';
-      if(item.image_url){ const img = document.createElement('img'); img.src = item.image_url; img.alt = item.title || 'Vijest'; thumbWrap.appendChild(img); }
+      if(item.image_url){ const img = document.createElement('img'); img.src = item.image_url; img.alt = localizedNewsText(item,'title') || item.title || 'Vijest'; thumbWrap.appendChild(img); }
       // set data-category for filtering on card
       if(item.category) card.setAttribute('data-category', item.category);
       card.appendChild(content); card.appendChild(thumbWrap);

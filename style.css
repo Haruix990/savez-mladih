@@ -52,6 +52,30 @@ body{
 .nav-social a{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;color:var(--muted);text-decoration:none;border-radius:6px;transition:color .18s ease,background .18s ease,transform .18s ease}
 .nav-social a:hover,.nav-social a:focus-visible{color:var(--tactical-green);background:rgba(46,94,47,0.12);transform:translateY(-1px);outline:none}
 .nav-social i{font-size:0.9rem}
+.language-toggle{
+  display:inline-grid;
+  width:56px;
+  min-width:56px;
+  height:34px;
+  place-items:center;
+  padding:0 8px;
+  border:1px solid rgba(197,160,89,.34);
+  border-radius:8px;
+  background:linear-gradient(180deg,rgba(197,160,89,.12),rgba(197,160,89,.05));
+  box-shadow:inset 0 1px rgba(255,255,255,.035);
+  color:#d9c176;
+  font:inherit;
+  font-size:.72rem;
+  font-weight:800;
+  letter-spacing:.12em;
+  line-height:1;
+  cursor:pointer;
+  transition:border-color .18s ease,background .18s ease,color .18s ease,transform .18s ease;
+}
+.language-toggle:hover{transform:translateY(-1px);border-color:#d4af37;background:linear-gradient(180deg,rgba(197,160,89,.18),rgba(197,160,89,.08));color:#fff}
+.language-toggle:focus-visible{outline:2px solid rgba(197,160,89,.28);outline-offset:2px}
+.language-toggle[aria-pressed="true"]{border-color:#d4af37;background:rgba(197,160,89,.16);color:#f4d990}
+.language-code{display:block;transform:translateX(.06em)}
 
 /* Hero */
 .hero{position:relative;min-height:72vh;display:flex;align-items:center;overflow:hidden;isolation:isolate;background:radial-gradient(circle at top, rgba(0,168,107,0.08), transparent 38%)}
@@ -746,6 +770,8 @@ h1.hero-title{font-size:2.2rem;letter-spacing:0.4px}
 /* Input and textarea improvements */
 input,textarea,select{background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.04);color:var(--muted);padding:10px;border-radius:8px}
 textarea{min-height:120px}
+select option,select optgroup{background:#07110e;color:#edf5ee}
+select option:checked,select option:hover{background:#2a5d34;color:#fff}
 
 /* Cards and panels */
 .news-admin-card,.news-feed-card,.contact-card,.admin-newsletter{background:linear-gradient(180deg, rgba(20,30,20,0.12), rgba(0,0,0,0.18));padding:18px;border-radius:var(--radius);box-shadow:var(--card-shadow);border:1px solid rgba(255,255,255,0.03)}
@@ -913,6 +939,7 @@ textarea{min-height:120px}
   .logo{width:44px;height:44px;flex:none}
   .brand-text{font-size:clamp(.78rem,3.8vw,.95rem);line-height:1.2;letter-spacing:.2px}
   .main-nav{flex:none;gap:8px}
+  .language-toggle{width:48px;min-width:48px;height:38px;border-radius:8px;font-size:.68rem}
   .nav-toggle{font-size:.9rem}
   .nav-list{
     position:absolute;
