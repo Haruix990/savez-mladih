@@ -44,7 +44,8 @@ NEWS_TABLE = os.environ.get('NEWS_TABLE', 'news').strip()
 MEMBERS_TABLE = os.environ.get('MEMBERS_TABLE', 'members').strip()
 ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', '').strip()
 ADMIN_PASSWORD_HASH = os.environ.get('ADMIN_PASSWORD_HASH', '').strip()
-NOTIFICATION_EMAIL = os.environ.get('NOTIFICATION_EMAIL', 'harunkapo@gmail.com').strip()
+OFFICIAL_EMAIL = 'zeleneberetke.savezmladihsg@gmail.com'
+NOTIFICATION_EMAIL = os.environ.get('NOTIFICATION_EMAIL', OFFICIAL_EMAIL).strip()
 MAIL_USERNAME = os.environ.get('MAIL_USERNAME', '').strip()
 MAIL_PASSWORD = os.environ.get('MAIL_PASSWORD', '').strip()
 MAIL_SERVER = os.environ.get('MAIL_SERVER', 'smtp.gmail.com').strip()
@@ -56,7 +57,7 @@ MAIL_FROM = os.environ.get('MAIL_FROM', MAIL_DEFAULT_SENDER).strip()
 
 # Resend konfiguracija za slanje email obavještenja
 RESEND_API_KEY = os.environ.get('RESEND_API_KEY', '').strip()
-MY_EMAIL = os.environ.get('MY_EMAIL', 'harunkapo@gmail.com').strip()
+MY_EMAIL = os.environ.get('MY_EMAIL', OFFICIAL_EMAIL).strip()
 if RESEND_API_KEY:
     resend.api_key = RESEND_API_KEY
 
@@ -381,33 +382,28 @@ def save_to_supabase(entry):
 
 
 def send_contact_notification(entry):
-    resend_error = None
-    if RESEND_API_KEY:
-        try:
-            safe_message = html_lib.escape(entry['message']).replace('\n', '<br>')
-            html_body = f"""
-            <div style="font-family:Arial,sans-serif;color:#333;line-height:1.6">
-              <h2 style="color:#2e5e2f">Nova poruka sa web stranice</h2>
-              <p><strong>Vrsta upita:</strong> {html_lib.escape(entry['topic_label'])}</p>
-              <p><strong>Ime:</strong> {html_lib.escape(entry['name'])}</p>
-              <p><strong>Email:</strong> {html_lib.escape(entry['email'])}</p>
-              <p><strong>Telefon:</strong> {html_lib.escape(entry['phone'] or 'Nije navedeno')}</p>
-              <p><strong>Organizacija:</strong> {html_lib.escape(entry['organization'] or 'Nije navedeno')}</p>
-              <hr style="border:0;border-top:1px solid #ddd;margin:20px 0">
-              <h3>Poruka</h3>
-              <p style="white-space:pre-wrap">{safe_message}</p>
-            </div>
-            """
-            resend.Emails.send({
-                'from': 'Savez Mladih <onboarding@resend.dev>',
-                'to': MY_EMAIL,
-                'reply_to': entry['email'],
-                'subject': f"Nova poruka: {entry['topic_label']}",
-                'html': html_body
-            })
-            return True, None
-        except Exception as err:
-            resend_error = str(err)
+    safe_message = html_lib.escape(entry['message']).replace('\n', '<br>')
+    html_body = f"""
+    <div style="font-family:Arial,sans-serif;color:#333;line-height:1.6">
+      <h2 style="color:#2e5e2f">Nova poruka sa web stranice</h2>
+      <p><strong>Vrsta upita:</strong> {html_lib.escape(entry['topic_label'])}</p>
+      <p><strong>Ime:</strong> {html_lib.escape(entry['name'])}</p>
+      <p><strong>Email:</strong> {html_lib.escape(entry['email'])}</p>
+      <p><strong>Telefon:</strong> {html_lib.escape(entry['phone'] or 'Nije navedeno')}</p>
+      <p><strong>Organizacija:</strong> {html_lib.escape(entry['organization'] or 'Nije navedeno')}</p>
+      <hr style="border:0;border-top:1px solid #ddd;margin:20px 0">
+      <h3>Poruka</h3>
+      <p style="white-space:pre-wrap">{safe_message}</p>
+    </div>
+    """
+    resend_sent, _, resend_error = send_resend(
+        MY_EMAIL,
+        f"Nova poruka: {entry['topic_label']}",
+        html_body,
+        reply_to=entry['email'],
+    )
+    if resend_sent:
+        return True, None
 
     sent, smtp_error = send_notification_email(entry)
     if sent:

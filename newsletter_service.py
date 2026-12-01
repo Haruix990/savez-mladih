@@ -70,6 +70,7 @@ def send_resend(
     subject: str,
     html: str,
     unsubscribe_url: str | None = None,
+    reply_to: str | None = None,
 ) -> tuple[bool, str | None, str | None]:
     api_key = os.environ.get("RESEND_API_KEY", "").strip()
     if not api_key:
@@ -83,13 +84,17 @@ def send_resend(
             headers["List-Unsubscribe"] = f"<{unsubscribe_url}>"
             headers["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
 
-        result = resend.Emails.send({
+        payload = {
             "from": sender,
             "to": email,
             "subject": subject,
             "html": html,
             "headers": headers,
-        })
+        }
+        if reply_to:
+            payload["reply_to"] = reply_to
+
+        result = resend.Emails.send(payload)
         provider_id = result.get("id") if isinstance(result, dict) else getattr(result, "id", None)
         return True, provider_id, None
     except Exception as exc:
