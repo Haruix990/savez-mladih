@@ -58,6 +58,23 @@ class AdminCmsTests(unittest.TestCase):
             response = self.client.get('/api/news', headers={'Origin': origin})
             self.assertEqual(response.headers.get('Access-Control-Allow-Origin'), origin)
 
+    def test_public_site_can_read_admin_news_api_without_enabling_write_cors(self):
+        public_origin = 'https://smzeleneberetkesg.onrender.com'
+        allowed = self.client.get('/api/news', headers={'Origin': public_origin})
+        self.assertEqual(allowed.headers.get('Access-Control-Allow-Origin'), public_origin)
+        self.assertEqual(allowed.headers.get('Access-Control-Allow-Methods'), 'GET')
+        self.assertEqual(allowed.headers.get('Cache-Control'), 'no-store')
+        homepage_response = self.client.get('/')
+        homepage = homepage_response.get_data(as_text=True)
+        homepage_response.close()
+        self.assertIn(
+            '<meta name="news-api-origin" content="https://savez-mladih-admin-panel.onrender.com">',
+            homepage,
+        )
+
+        rejected = self.client.get('/api/news', headers={'Origin': 'https://untrusted.example'})
+        self.assertIsNone(rejected.headers.get('Access-Control-Allow-Origin'))
+
     def test_login_requires_csrf_and_protects_dashboard(self):
         self.assertEqual(self.client.get('/admin/dashboard').status_code, 302)
         login_page = self.client.get('/admin/login')

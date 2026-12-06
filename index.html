@@ -6,6 +6,7 @@
   <link rel="icon" type="image/png" href="assets/logo.png">
   <title>Savez Mladih - Zelene Beretke — Stari Grad</title>
   <meta name="description" content="Savez mladih Zelene beretke Stari Grad Sarajevo okuplja mlade kroz edukaciju, očuvanje kulture sjećanja, terenske aktivnosti i humanitarni rad.">
+  <meta name="news-api-origin" content="https://savez-mladih-admin-panel.onrender.com">
   <meta name="theme-color" content="#060605">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="bs_BA">
@@ -1970,8 +1971,16 @@
       const supabaseKey = 'sb_publishable_4X6W3hoe4EvBWGMrrl9yog_UNLvLAB5';
 
       async function loadCmsNews() {
-        const apiUrls = [new URL('/api/news', window.location.href).href];
-        if (['localhost', '127.0.0.1'].includes(window.location.hostname) && window.location.port !== '5000') {
+        const apiUrls = [];
+        const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+        const configuredApiOrigin = document.querySelector('meta[name="news-api-origin"]')?.content.trim();
+        const useConfiguredApi = Boolean(configuredApiOrigin && !isLocalHost);
+        if (useConfiguredApi) {
+          apiUrls.push(new URL('/api/news', configuredApiOrigin).href);
+        } else {
+          apiUrls.push(new URL('/api/news', window.location.href).href);
+        }
+        if (!useConfiguredApi && isLocalHost && window.location.port !== '5000') {
           apiUrls.push(`http://${window.location.hostname}:5000/api/news`);
         }
 

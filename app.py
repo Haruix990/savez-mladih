@@ -157,6 +157,14 @@ DEV_CORS_ORIGINS = {
     ).split(',')
     if origin.strip()
 }
+NEWS_PUBLIC_ORIGINS = {
+    origin.strip()
+    for origin in os.environ.get(
+        'NEWS_PUBLIC_ORIGINS',
+        'https://smzeleneberetkesg.onrender.com'
+    ).split(',')
+    if origin.strip()
+}
 if DEV_ALLOW_CORS and not IS_PRODUCTION:
     @app.after_request
     def add_cors_headers(response):
@@ -175,6 +183,21 @@ if DEV_ALLOW_CORS and not IS_PRODUCTION:
     def handle_options():
         if request.method == 'OPTIONS' and request.headers.get('Origin') in DEV_CORS_ORIGINS:
             return ('', 204)
+
+
+@app.after_request
+def allow_public_news_feed(response):
+    origin = request.headers.get('Origin')
+    if (
+        request.path == '/api/news'
+        and request.method == 'GET'
+        and origin in NEWS_PUBLIC_ORIGINS
+    ):
+        response.headers['Access-Control-Allow-Origin'] = origin
+        response.headers['Access-Control-Allow-Methods'] = 'GET'
+        response.vary.add('Origin')
+    return response
+
 
 # Human-readable category labels
 CATEGORY_LABELS = dict(NEWS_CATEGORIES)
@@ -2511,7 +2534,9 @@ def news_list():
         except (TypeError, ValueError):
             public_item['view_count'] = 0
         public_items.append(public_item)
-    return jsonify(public_items[:20]), 200
+    response = jsonify(public_items[:20])
+    response.headers['Cache-Control'] = 'no-store'
+    return response, 200
 
 
 @app.route('/api/news', methods=['POST'])

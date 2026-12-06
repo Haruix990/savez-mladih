@@ -20,6 +20,7 @@ pip install -r requirements.txt
 - `SUPABASE_ADMIN_EMAIL` — email address allowed to use the protected admin inbox and event editor.
 - `SUPABASE_SERVICE_ROLE_KEY` — server-only key required to read private contact messages; never put it in browser code.
 - `NEWS_TABLE` — optional Supabase table for mirroring news; when unset, the CMS uses local JSON storage.
+- `NEWS_PUBLIC_ORIGINS` — comma-separated website origins allowed to read the public news API; defaults to the Render public site.
 - `ENVIRONMENT=production` — enables production security requirements and secure session cookies.
 - `DEV_ALLOW_CORS=1` and `DEV_CORS_ORIGINS=...` — optional, local-only CORS settings for Live Server.
 
@@ -33,7 +34,7 @@ In production, configure both `SECRET_KEY` and `ADMIN_PASSWORD_HASH`. CORS is di
 
 The News CMS is available at `/admin/login`. It supports drafts, publishing, archives, SEO metadata, categories and tags, rich-text content, and validated image uploads. New entries default to Published; choose Draft when an article should stay private. News records are stored in `data/news.json` and uploaded media in `static/uploads/news`; deployments must use persistent storage for both directories. Supabase mirroring is opt-in through `NEWS_TABLE`. The rich-text editor is loaded from the Quill CDN on the editor page.
 
-For local use, open the public site and admin panel from the same Flask server at `http://127.0.0.1:5000`; the homepage reads published entries from `/api/news`. If using VS Code Live Server instead, keep Flask running and include that Live Server origin in `DEV_CORS_ORIGINS`.
+For local use, open the public site and admin panel from the same Flask server at `http://127.0.0.1:5000`; the homepage reads published entries from `/api/news`. If using VS Code Live Server instead, keep Flask running and include that Live Server origin in `DEV_CORS_ORIGINS`. The deployed public site reads news from the separate admin service configured in the `news-api-origin` meta tag; allow the public site's exact origin in `NEWS_PUBLIC_ORIGINS` on the admin service.
 
 The admin panel also provides a protected contact inbox and event editor. These endpoints validate the Supabase access token and allow only `SUPABASE_ADMIN_EMAIL` (defaults to the admin email shown in the panel). Events are stored in `data/events.json`; inbox status and tags are stored in `data/contact_inbox.sqlite3`. Keep the app's `data` directory on persistent storage in production.
 
