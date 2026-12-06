@@ -1483,7 +1483,14 @@
     }
 
     function isFeatured(item) {
-      return !!(item.is_featured === true || item.is_featured === 'true' || item.is_featured === 1);
+      return !!(
+        item.is_featured === true ||
+        item.is_featured === 'true' ||
+        item.is_featured === 1 ||
+        item.pinned === true ||
+        item.pinned === 'true' ||
+        item.pinned === 1
+      );
     }
 
     function getArticleData(item) {
@@ -1505,6 +1512,62 @@
         featured: isFeatured(item),
         tags
       };
+    }
+
+    function renderNewsHighlight(items, state) {
+      const highlight = document.getElementById('news-highlight');
+      if (!highlight) return;
+      highlight.replaceChildren();
+
+      const latest = items.slice().sort((a, b) => {
+        const featuredDifference = Number(isFeatured(b)) - Number(isFeatured(a));
+        if (featuredDifference) return featuredDifference;
+        return new Date(getArticleData(b).createdAt) - new Date(getArticleData(a).createdAt);
+      })[0];
+      if (!latest) {
+        const title = document.createElement('h4');
+        title.textContent = 'Prostor za vijesti je spreman';
+        const message = document.createElement('p');
+        message.textContent = 'Objave će se ovdje prikazivati kao najnovije i važno.';
+        highlight.append(title, message);
+        return;
+      }
+
+      const article = getArticleData(latest);
+      const content = document.createElement('div');
+      content.className = 'news-highlight-content';
+      const thumbnail = document.createElement('div');
+      thumbnail.className = 'news-highlight-thumb';
+
+      const title = document.createElement('h4');
+      title.textContent = article.title;
+      const category = document.createElement('span');
+      category.className = 'news-category';
+      category.textContent = categoryLabelFor(article.category);
+      title.appendChild(category);
+
+      const bodyText = new DOMParser()
+        .parseFromString(article.body, 'text/html')
+        .body.textContent.trim();
+      const summary = document.createElement('p');
+      summary.textContent = bodyText.length > 220 ? `${bodyText.slice(0, 220).trim()}…` : bodyText;
+      const date = document.createElement('p');
+      date.className = 'muted';
+      date.textContent = article.createdLabel;
+      const readMore = document.createElement('button');
+      readMore.type = 'button';
+      readMore.className = 'btn btn-outline btn-small';
+      readMore.textContent = 'Pročitaj više';
+      readMore.addEventListener('click', () => openFullArticle(latest, state));
+
+      content.append(title, summary, date, readMore);
+      if (article.image) {
+        const image = document.createElement('img');
+        image.src = article.image;
+        image.alt = article.title;
+        thumbnail.appendChild(image);
+      }
+      highlight.append(content, thumbnail);
     }
 
     function buildArticleListMarkup(items, state) {
@@ -1897,28 +1960,64 @@
       const supabaseUrl = 'https://enxvnjwdrpvlmywqtqwl.supabase.co';
       const supabaseKey = 'sb_publishable_4X6W3hoe4EvBWGMrrl9yog_UNLvLAB5';
 
-      async function loadNews() {
-        try {
-          if (!window.supabase) {
-            state.items = [];
-            updateCategoryButtons(state.items);
-            applyNewsFilters(state);
-            return;
-          }
-
-          const supabaseClient = window.supabase.createClient(supabaseUrl, supabaseKey);
-          const { data, error } = await supabaseClient.from('vijesti').select('*').order('created_at', { ascending: false });
-          if (error) throw error;
-
-          state.items = Array.isArray(data) ? data : [];
-          updateCategoryButtons(state.items);
-          applyNewsFilters(state);
-        } catch (error) {
-          console.error('Greška pri učitavanju vijesti:', error);
-          state.items = [];
-          updateCategoryButtons(state.items);
-          applyNewsFilters(state);
+      async function loadCmsNews() {
+        const apiUrls = [new URL('/api/news', window.location.href).href];
+        if (['localhost', '127.0.0.1'].includes(window.location.hostname) && window.location.port !== '5000') {
+          apiUrls.push(`http://${window.location.hostname}:5000/api/news`);
         }
+
+        let lastError;
+        for (const url of [...new Set(apiUrls)]) {
+          try {
+            const response = await fetch(url, {
+              headers: { Accept: 'application/json' },
+              cache: 'no-store',
+              credentials: 'omit'
+            });
+            if (!response.ok) throw new Error(`CMS API returned ${response.status}`);
+            const items = await response.json();
+            if (!Array.isArray(items)) throw new Error('CMS API returned an invalid response');
+            return items.filter((item) => item && typeof item === 'object' && !Array.isArray(item));
+          } catch (error) {
+            lastError = error;
+          }
+        }
+
+        throw lastError || new Error('CMS API is unavailable');
+      }
+
+      async function loadNews() {
+        const sources = await Promise.allSettled([
+          loadCmsNews(),
+          (async () => {
+            if (!window.supabase) return [];
+            const supabaseClient = window.supabase.createClient(supabaseUrl, supabaseKey);
+            const { data, error } = await supabaseClient.from('vijesti').select('*').order('created_at', { ascending: false });
+            if (error) throw error;
+            return Array.isArray(data) ? data : [];
+          })()
+        ]);
+        const cmsResult = sources[0];
+        const legacyResult = sources[1];
+        if (cmsResult.status === 'rejected') {
+          console.error('Greška pri učitavanju vijesti iz CMS-a:', cmsResult.reason);
+        }
+        if (legacyResult.status === 'rejected') {
+          console.error('Greška pri učitavanju starijih vijesti:', legacyResult.reason);
+        }
+
+        const itemsById = new Map();
+        for (const result of [legacyResult, cmsResult]) {
+          if (result.status !== 'fulfilled') continue;
+          for (const item of result.value) {
+            const id = String(getArticleData(item).id);
+            itemsById.set(id, item);
+          }
+        }
+        state.items = Array.from(itemsById.values());
+        renderNewsHighlight(state.items, state);
+        updateCategoryButtons(state.items);
+        applyNewsFilters(state);
       }
 
       loadNews();

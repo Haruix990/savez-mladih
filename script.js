@@ -876,6 +876,8 @@ function initNewsManager(){
   const submitButton = form ? form.querySelector('button[type="submit"]') : null;
   const hasNewsForm = !!form;
   if(!list || !highlight) return;
+  // The homepage category feed has its own CMS-backed renderer.
+  if(q('#news-category-filters')) return;
 
   // UI state for enhanced news UX
   let allNews = [];

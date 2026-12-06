@@ -51,6 +51,13 @@ class AdminCmsTests(unittest.TestCase):
             session['is_admin'] = True
             session['admin_csrf_token'] = 'test-csrf-token'
 
+    def test_live_server_origin_can_read_public_cms_news(self):
+        origin = 'http://127.0.0.1:8765'
+        self.assertIn(origin, application.DEV_CORS_ORIGINS)
+        if application.DEV_ALLOW_CORS:
+            response = self.client.get('/api/news', headers={'Origin': origin})
+            self.assertEqual(response.headers.get('Access-Control-Allow-Origin'), origin)
+
     def test_login_requires_csrf_and_protects_dashboard(self):
         self.assertEqual(self.client.get('/admin/dashboard').status_code, 302)
         login_page = self.client.get('/admin/login')
@@ -114,6 +121,11 @@ class AdminCmsTests(unittest.TestCase):
         public_news = self.client.get('/api/news').json
         self.assertEqual(len(public_news), 1)
         entry = public_news[0]
+        self.assertEqual(entry['category'], 'aktivnosti')
+        self.assertEqual(
+            entry['category_label'],
+            application.NEWS_CATEGORIES['aktivnosti'],
+        )
         self.assertIn('<strong>poruka</strong>', entry['body'])
         self.assertNotIn('<script', entry['body'])
 
