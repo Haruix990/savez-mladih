@@ -19,6 +19,7 @@ pip install -r requirements.txt
 - `ADMIN_PASSWORD_HASH` — preferred production admin password hash.
 - `SUPABASE_ADMIN_EMAIL` — email address allowed to use the protected admin inbox and event editor.
 - `SUPABASE_SERVICE_ROLE_KEY` — server-only key required to read private contact messages; never put it in browser code.
+- `NEWS_TABLE` — optional Supabase table for mirroring news; when unset, the CMS uses local JSON storage.
 - `ENVIRONMENT=production` — enables production security requirements and secure session cookies.
 - `DEV_ALLOW_CORS=1` and `DEV_CORS_ORIGINS=...` — optional, local-only CORS settings for Live Server.
 
@@ -29,6 +30,8 @@ python -c "from werkzeug.security import generate_password_hash; print(generate_
 ```
 
 In production, configure both `SECRET_KEY` and `ADMIN_PASSWORD_HASH`. CORS is disabled by default, login attempts are rate-limited, and the admin session cookie is HTTP-only and same-site. Do not enable development CORS in production.
+
+The News CMS is available at `/admin/login`. It supports drafts, publishing, archives, SEO metadata, categories and tags, rich-text content, and validated image uploads. News records are stored in `data/news.json` and uploaded media in `static/uploads/news`; deployments must use persistent storage for both directories. Supabase mirroring is opt-in through `NEWS_TABLE`. The rich-text editor is loaded from the Quill CDN on the editor page.
 
 The admin panel also provides a protected contact inbox and event editor. These endpoints validate the Supabase access token and allow only `SUPABASE_ADMIN_EMAIL` (defaults to the admin email shown in the panel). Events are stored in `data/events.json`; inbox status and tags are stored in `data/contact_inbox.sqlite3`. Keep the app's `data` directory on persistent storage in production.
 
@@ -97,6 +100,8 @@ Konfiguriraj sljedeće environment varijable samo na serveru:
 - `CLOUDFLARE_TURNSTILE_SITE_KEY` — samo za frontend widget
 
 Potvrđeni Resend domen se mora dodati i verifikovati u Resend Dashboardu prije slanja drugima. Testni režim Resenda može slati samo adresi vlasnika ključa. Service role ključ, Resend ključ i Turnstile tajni ključ nikada ne smiju biti u HTML, JavaScriptu ili repozitoriju.
+
+Zahtjevi za posjetu Spomen sobi šalju se JSON `POST /api/spomen-soba/book` rutom direktno na `zeleneberetke.savezmladihsg@gmail.com`. Slanje zahtijeva server-side `RESEND_API_KEY` i verifikovan `RESEND_FROM` pošiljalac.
 
 Newsletter instalacija se pokreće ovim rutama:
 

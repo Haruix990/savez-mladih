@@ -7,3 +7,4 @@ Flask-Mail>=0.9.1
 resend>=0.3.0
 reportlab>=4.0.0
 Pillow>=10.0.0
+bleach>=6.2.0

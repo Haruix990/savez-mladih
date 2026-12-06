@@ -172,6 +172,37 @@ function off(el, ev, cb){el.removeEventListener(ev, cb)}
 const pageTranslations = {
   'Meni':'Menu','Početna':'Home','O nama':'About us','Naša misija':'Our mission','Naš tim':'Our team','Galerija':'Gallery','Vijesti':'News','Partnerstvo':'Partnership','Kontakt':'Contact',
   'Saznaj više':'Learn more','Šta radimo':'What we do','Naši principi':'Our principles','Obrazovanje':'Education','Volonterizam':'Volunteering','Očuvanje':'Preservation',
+  'Spomen soba':'Memorial room','Mjesto sjećanja, časti i historije':'A place of remembrance, honour and history',
+  'SPOMEN SOBA ZELENIM BERETKAMA':'MEMORIAL ROOM OF THE GREEN BERETS','Kultura sjećanja · Sarajevo':'Culture of remembrance · Sarajevo',
+  'Obala Kulina Bana 32, Sarajevo':'Obala Kulina Bana 32, Sarajevo','Zakažite posjetu':'Book a visit','Planirajte posjetu':'Plan your visit',
+  'Radno vrijeme':'Opening hours','Ponedjeljak – Petak':'Monday – Friday','Subota i Nedjelja':'Saturday and Sunday',
+  'Po dogovoru':'By appointment','Za grupne posjete preporučujemo da termin dogovorite unaprijed.':'We recommend arranging a time in advance for group visits.',
+  'Svjedočanstva jednog vremena':'Witnesses to an era','Šta obuhvata izložba':'Exhibition highlights',
+  'Ratni bunker':'Wartime bunker','Uniforme':'Uniforms','Historijski dokumenti':'Historical documents',
+  'Memorijalna galerija':'Memorial gallery','Eksponati Armije Republike Bosne i Hercegovine (ARBiH)':'Exhibits from the Army of the Republic of Bosnia and Herzegovina (ARBiH)',
+  'Dobro došli':'Welcome','Zakažite grupnu ili individualnu posjetu':'Book a group or individual visit',
+  'Ime i prezime / Naziv organizacije':'Full name / Organisation name','Email adresa':'Email address','Kontakt telefon':'Contact phone',
+  'Web stranica':'Website',
+  'Tip posjetioca':'Visitor type','Odaberite tip posjetioca':'Select a visitor type','Pojedinačno / Porodično':'Individual / Family',
+  'Školska ekskurzija':'School trip','Turistička agencija':'Tour operator','Službena delegacija':'Official delegation',
+  'Datum i željeno vrijeme posjete':'Preferred visit date and time','Očekivani broj posjetilaca':'Expected number of visitors',
+  'Dodatne napomene':'Additional notes','Pošalji zahtjev za posjetu':'Submit visit request',
+  'Polja označena zvjezdicom su obavezna.':'Fields marked with an asterisk are required.',
+  'Slanje u toku...':'Submitting…','Hvala! Vaš zahtjev za posjetu je uspješno poslan.':'Thank you! Your visit request has been sent.',
+  'Došlo je do greške pri slanju. Pokušajte ponovo.':'There was an error sending your request. Please try again.',
+  'Ime, email i kontakt telefon su obavezni.':'Name, email and contact phone are required.',
+  'Zahtjev trenutno nije moguće poslati. Pokušajte kasnije.':'Your request cannot be sent right now. Please try again later.',
+  'Previše zahtjeva. Pokušajte ponovo kasnije.':'Too many requests. Please try again later.',
+  'Zahtjev nije moguće poslati.':'The request could not be sent.','Podaci forme nisu ispravni.':'The form data is invalid.',
+  'Ime mora imati između 2 i 120 znakova.':'Name must be between 2 and 120 characters.',
+  'Unesite ispravnu email adresu.':'Please enter a valid email address.',
+  'Unesite ispravan broj telefona.':'Please enter a valid phone number.',
+  'Napomena može imati najviše 2.000 znakova.':'Notes must not exceed 2,000 characters.',
+  'Odabrani tip posjetioca nije ispravan.':'The selected visitor type is invalid.',
+  'Unesite ispravan datum i vrijeme posjete.':'Please enter a valid visit date and time.',
+  'Broj posjetilaca mora biti između 1 i 10.000.':'The number of visitors must be between 1 and 10,000.',
+  'Zahtjev je prevelik.':'The request is too large.',
+  'Slanje zahtjeva trenutno nije dostupno.':'Request submission is temporarily unavailable.',
   'Vizuelna priča':'Visual story','Zabilježeni trenuci druženja, učenja, obuke i zajedničkog rada.':'Recorded moments of fellowship, learning, training and teamwork.',
   'Pogledaj sve fotografije':'View all photographs','Terenska obuka':'Field training','Praktične aktivnosti na terenu':'Hands-on field activities',
   'Torta saveza':'Association cake','Zajednički trenuci i obilježavanje':'Shared moments and celebrations','Radni sastanak':'Working meeting','Razgovor i planiranje aktivnosti':'Discussion and activity planning',
@@ -263,6 +294,8 @@ const pageTranslations = {
 };
 
 const longTranslations = {
+  'Pošaljite zahtjev za posjetu. Naš tim će vam se javiti radi potvrde termina.':
+  'Submit a visit request. Our team will contact you to confirm the appointment.',
   'Sekcija Saveza mladih „Zelene beretke“ Stari Grad djeluje u okviru Udruženja „Bosnae – Zelene beretke“ Općine Stari Grad Sarajevo s ciljem okupljanja mladih, očuvanja kulture sjećanja i njegovanja vrijednosti odbrane Bosne i Hercegovine.':
   'The Stari Grad section of Savez Mladih “Zelene beretke” operates within the “Bosnae – Zelene beretke” Association of Sarajevo’s Stari Grad Municipality, with the aim of bringing young people together, preserving remembrance culture and nurturing the values of Bosnia and Herzegovina’s defence.',
   'Članovi Sekcije učestvuju u obilježavanju značajnih historijskih datuma, posjećuju spomen-obilježja, organizuju predavanja, radionice i humanitarne akcije te sarađuju s boračkim udruženjima, obrazovnim ustanovama i drugim organizacijama mladih.':
@@ -368,6 +401,7 @@ document.addEventListener('DOMContentLoaded', function(){
   initNavToggle();
   initSmoothLinks();
   initContactForm();
+  initMemorialBooking();
   initPartnershipCtas();
   initPublicCalendar();
   initLocalSave();
@@ -411,6 +445,9 @@ function initNavToggle(){
   document.addEventListener('keydown', event => {
     if(event.key === 'Escape') closeMenu();
   });
+  window.addEventListener('resize', () => {
+    if(window.innerWidth > 700) closeMenu();
+  });
 }
 
 if(document.readyState === 'loading'){
@@ -435,6 +472,63 @@ function initSmoothLinks(){
 }
 
 /* Contact form handling */
+function initMemorialBooking(){
+  const form = q('#memorial-booking-form');
+  const status = q('#memorial-booking-status');
+  const submitButton = form?.querySelector('button[type="submit"]');
+  if(!form || !status || !submitButton) return;
+
+  const messageForLanguage = (message, isError) => {
+    if(document.documentElement.lang !== 'en') return message;
+    return pageTranslations[message] || (isError
+      ? 'There was an error sending your request. Please try again.'
+      : 'Thank you! Your visit request has been sent.');
+  };
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if(submitButton.disabled) return;
+
+    const originalButton = submitButton.innerHTML;
+    status.hidden = true;
+    submitButton.disabled = true;
+    submitButton.textContent = document.documentElement.lang === 'en'
+      ? 'Submitting…'
+      : 'Slanje u toku...';
+
+    try{
+      const payload = Object.fromEntries(new FormData(form).entries());
+      const response = await fetch(form.action, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+        credentials: 'same-origin',
+        body: JSON.stringify(payload)
+      });
+      const result = await response.json();
+
+      if(!response.ok || !result.ok){
+        status.className = 'memorial-booking-status alert alert-danger';
+        status.textContent = messageForLanguage(result.error || '', true);
+        status.hidden = false;
+        return;
+      }
+
+      status.className = 'memorial-booking-status alert alert-success';
+      status.textContent = messageForLanguage(result.message || '', false);
+      status.hidden = false;
+      form.reset();
+    }catch(error){
+      console.error('Memorial room booking request failed:', error);
+      status.className = 'memorial-booking-status alert alert-danger';
+      status.textContent = messageForLanguage('', true);
+      status.hidden = false;
+    }finally{
+      submitButton.disabled = false;
+      submitButton.innerHTML = originalButton;
+    }
+  });
+}
+
 function initContactForm(){
   const topicInput = q('#contact-topic');
   if(!topicInput) return;
@@ -788,8 +882,72 @@ function initNewsManager(){
   let perPage = 6;
   let displayedCount = perPage;
 
+  function sanitizeNewsHtml(markup) {
+    const allowedTags = new Set([
+      'p', 'h1', 'h2', 'h3', 'strong', 'em', 'u', 's', 'ol', 'ul', 'li',
+      'blockquote', 'pre', 'code', 'a', 'table', 'thead', 'tbody', 'tr',
+      'th', 'td', 'br', 'hr', 'img'
+    ]);
+    const parsed = new DOMParser().parseFromString(String(markup), 'text/html');
+    const cleanChildren = parent => {
+      const fragment = document.createDocumentFragment();
+      Array.from(parent.childNodes).forEach(node => {
+        if (node.nodeType === Node.TEXT_NODE) {
+          fragment.appendChild(document.createTextNode(node.nodeValue || ''));
+          return;
+        }
+        if (node.nodeType !== Node.ELEMENT_NODE) return;
+        const tag = node.tagName.toLowerCase();
+        if (!allowedTags.has(tag)) {
+          fragment.appendChild(cleanChildren(node));
+          return;
+        }
+        const clean = document.createElement(tag);
+        if (tag === 'a') {
+          const href = node.getAttribute('href') || '';
+          if (href.startsWith('/') || href.startsWith('#') || /^(https?:|mailto:)/i.test(href)) {
+            clean.setAttribute('href', href);
+            if (/^https?:/i.test(href)) {
+              clean.setAttribute('target', '_blank');
+              clean.setAttribute('rel', 'noopener noreferrer');
+            }
+          }
+        } else if (tag === 'img') {
+          const src = node.getAttribute('src') || '';
+          if (src.startsWith('/static/uploads/news/') || src.startsWith('/assets/uploads/')) {
+            clean.setAttribute('src', src);
+            clean.setAttribute('alt', node.getAttribute('alt') || '');
+          }
+          ['width', 'height'].forEach(name => {
+            const value = node.getAttribute(name) || '';
+            if (/^\d{1,4}$/.test(value) && Number(value) <= 2400) clean.setAttribute(name, value);
+          });
+        } else if (tag === 'td' || tag === 'th') {
+          ['colspan', 'rowspan'].forEach(name => {
+            const value = node.getAttribute(name) || '';
+            if (/^\d{1,2}$/.test(value) && Number(value) >= 1 && Number(value) <= 12) {
+              clean.setAttribute(name, value);
+            }
+          });
+        }
+        if (tag !== 'img' && tag !== 'br' && tag !== 'hr') clean.appendChild(cleanChildren(node));
+        fragment.appendChild(clean);
+      });
+      return fragment;
+    };
+    const container = document.createElement('div');
+    container.appendChild(cleanChildren(parsed.body));
+    return container.innerHTML;
+  }
+
+  function newsPlainText(text = '') {
+    const parsed = new DOMParser().parseFromString(String(text), 'text/html');
+    return (parsed.body.textContent || '').replace(/\s+/g, ' ').trim();
+  }
+
   function formatNewsBody(text = '') {
     const cleaned = String(text).trim();
+    if (/<\s*[a-z][^>]*>/i.test(cleaned)) return sanitizeNewsHtml(cleaned);
     if (!cleaned) return '<p>Detaljan sadržaj vijesti uskoro će biti dostupan.</p>';
     const formatLine = line => escapeHtml(line)
       .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
@@ -861,7 +1019,7 @@ function initNewsManager(){
     const fontPlus = q('#news-font-plus');
     const currentScale = 1;
     const readTime = q('#news-modal-readtime');
-    const wordCount = String(item.body || '').trim().split(/\s+/).filter(Boolean).length;
+    const wordCount = newsPlainText(localizedNewsText(item, 'body') || item.body || '').split(/\s+/).filter(Boolean).length;
 
     title.textContent = localizedNewsText(item,'title') || item.title || '';
     body.innerHTML = formatNewsBody(localizedNewsText(item,'body') || item.body || '');
@@ -892,6 +1050,14 @@ function initNewsManager(){
     }
 
     renderRelatedNews(item);
+    if (item.id) {
+      fetch(`/api/news/${encodeURIComponent(String(item.id))}/view`, {
+        method: 'POST',
+        credentials: 'same-origin'
+      }).then(response => {
+        if (!response.ok) console.warn('News view could not be recorded.', response.status);
+      }).catch(error => console.warn('News view could not be recorded.', error));
+    }
 
     try{
       const res = await awaitFetchMeSync();
@@ -980,10 +1146,16 @@ function initNewsManager(){
   }
 
   async function deleteNews(newsId){
+    if(!window.confirm('Da li ste sigurni da želite obrisati ovu vijest?')){
+      showToast('Brisanje je otkazano.');
+      return;
+    }
     // if session says user is admin, don't prompt for password
     let password = '';
+    let csrfToken = '';
     try{
       const me = await awaitFetchMeSync();
+      if(me && me.is_admin) csrfToken = me.csrf_token || '';
       if(!me || !me.is_admin){
         password = prompt('Unesi admin lozinku za brisanje vijesti:');
         if(!password){ showToast('Brisanje otkazano.'); return; }
@@ -996,6 +1168,7 @@ function initNewsManager(){
     try{
       const formData = new FormData();
       formData.append('id', newsId);
+      if(csrfToken) formData.append('csrf_token', csrfToken);
       // prefer session-auth; otherwise use local dev password if present
       if(password) formData.append('password', password); else { const devpw = getDevPassword(); if(devpw) formData.append('password', devpw); }
       const res = await apiFetch('/api/news/delete', {method:'POST', body: formData, credentials: 'same-origin'});
@@ -1034,14 +1207,14 @@ function initNewsManager(){
     const itemsSorted = items.slice().sort((a,b)=>{ if(a.pinned && !b.pinned) return -1; if(b.pinned && !a.pinned) return 1; return 0; });
     const visible = itemsSorted.slice(0, displayedCount);
     const latest = visible[0];
-    const humanCat = latest && latest.category ? (CATEGORY_LABELS[latest.category] || latest.category) : '';
+    const humanCat = latest && latest.category ? (latest.category_label || CATEGORY_LABELS[latest.category] || latest.category) : '';
     // build structured highlight: left content + right thumbnail
     highlight.innerHTML = '';
     const left = document.createElement('div'); left.className = 'news-highlight-content';
     const right = document.createElement('div'); right.className = 'news-highlight-thumb';
     const h4 = document.createElement('h4');
     h4.innerHTML = `${escapeHtml(localizedNewsText(latest,'title') || latest.title || 'Nova vijest')}${humanCat?('<span class="news-category">'+escapeHtml(humanCat)+'</span>'):''}`;
-    const p = document.createElement('p'); p.textContent = localizedNewsText(latest,'body') || latest.body || '';
+    const p = document.createElement('p'); p.textContent = newsPlainText(localizedNewsText(latest,'body') || latest.body || '');
     const metaP = document.createElement('p'); metaP.className = 'muted'; metaP.textContent = latest.created_at || 'Nedavno objavljeno';
     left.appendChild(h4); left.appendChild(p); left.appendChild(metaP);
     highlight.appendChild(left); highlight.appendChild(right);
@@ -1076,12 +1249,12 @@ function initNewsManager(){
       const title = document.createElement('h3');
       title.textContent = localizedNewsText(item,'title') || item.title || 'Nova vijest';
       if(item.category){
-        const human = CATEGORY_LABELS[item.category] || item.category;
+        const human = item.category_label || CATEGORY_LABELS[item.category] || item.category;
         const cat = document.createElement('span'); cat.className = 'news-category'; cat.textContent = human;
         title.appendChild(cat);
       }
       if(item.pinned){ const pb = document.createElement('span'); pb.className='pinned-badge'; pb.textContent='PIN'; title.appendChild(pb); }
-      const body = document.createElement('p'); body.textContent = localizedNewsText(item,'body') || item.body || '';
+      const body = document.createElement('p'); body.textContent = newsPlainText(localizedNewsText(item,'body') || item.body || '');
       const meta = document.createElement('p'); meta.className = 'muted'; meta.textContent = item.created_at || 'Nedavno dodano';
       content.appendChild(title); content.appendChild(body); content.appendChild(meta);
       // actions
@@ -1327,6 +1500,10 @@ function initNewsManager(){
       // if no password field provided in form but dev password stored, attach it
       if(!formData.get('password')){
         const devpw = getDevPassword(); if(devpw) formData.set('password', devpw);
+      }
+      const sessionInfo = await awaitFetchMeSync();
+      if(sessionInfo && sessionInfo.is_admin && sessionInfo.csrf_token){
+        formData.set('csrf_token', sessionInfo.csrf_token);
       }
 
       // show spinner on submit

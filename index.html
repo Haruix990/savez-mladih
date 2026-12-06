@@ -11,6 +11,7 @@
   <meta property="og:locale" content="bs_BA">
   <meta property="og:title" content="Savez mladih Zelene beretke — Stari Grad Sarajevo">
   <meta property="og:description" content="Edukacija, očuvanje kulture sjećanja, terenske aktivnosti i humanitarni rad mladih u Starom Gradu.">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
   <!-- Logo postavi kao assets/logo.png koristeći priloženu sliku sa grbom saveza -->
@@ -30,6 +31,7 @@
           <li><a href="#misija">Naša misija</a></li>
           <li><a href="#tim">Naš tim</a></li>
           <li><a href="#galerija">Galerija</a></li>
+          <li><a href="#spomen-soba">Spomen soba</a></li>
           <li><a href="#vijesti">Vijesti</a></li>
           <li><a href="#partnerstvo">Partnerstvo</a></li>
           <li><a href="#kontakt">Kontakt</a></li>
@@ -368,6 +370,95 @@
         <button class="gallery-more" type="button" aria-expanded="false" aria-controls="gallery-grid" hidden>
           Pogledaj sve fotografije
         </button>
+      </div>
+    </section>
+
+    <section id="spomen-soba" class="section memorial-section" aria-labelledby="memorial-title">
+      <div class="container memorial-container">
+        <div class="memorial-hero">
+          <p class="memorial-badge"><i class="fa-solid fa-landmark" aria-hidden="true"></i> Mjesto sjećanja, časti i historije</p>
+          <p class="section-kicker">Kultura sjećanja · Sarajevo</p>
+          <h2 id="memorial-title">SPOMEN SOBA ZELENIM BERETKAMA</h2>
+          <p class="memorial-location"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Obala Kulina Bana 32, Sarajevo</p>
+          <a class="btn btn-outline memorial-cta" href="#spomen-soba-rezervacija">Zakažite posjetu <i class="fa-solid fa-arrow-down" aria-hidden="true"></i></a>
+        </div>
+
+        <div class="memorial-content-grid">
+          <article class="memorial-card memorial-hours">
+            <p class="section-kicker">Planirajte posjetu</p>
+            <h3><i class="fa-regular fa-clock" aria-hidden="true"></i> Radno vrijeme</h3>
+            <div class="memorial-hours-row"><span>Ponedjeljak – Petak</span><strong>09:00 – 15:00</strong></div>
+            <div class="memorial-hours-row"><span>Subota i Nedjelja</span><strong>Po dogovoru</strong></div>
+            <p class="memorial-note">Za grupne posjete preporučujemo da termin dogovorite unaprijed.</p>
+          </article>
+
+          <article class="memorial-card memorial-exhibition">
+            <p class="section-kicker">Svjedočanstva jednog vremena</p>
+            <h3>Šta obuhvata izložba</h3>
+            <ul class="memorial-exhibits">
+              <li><i class="fa-solid fa-shield-halved" aria-hidden="true"></i><span>Ratni bunker</span></li>
+              <li><i class="fa-solid fa-shirt" aria-hidden="true"></i><span>Uniforme</span></li>
+              <li><i class="fa-solid fa-file-lines" aria-hidden="true"></i><span>Historijski dokumenti</span></li>
+              <li><i class="fa-solid fa-images" aria-hidden="true"></i><span>Memorijalna galerija</span></li>
+              <li><i class="fa-solid fa-medal" aria-hidden="true"></i><span>Eksponati Armije Republike Bosne i Hercegovine (ARBiH)</span></li>
+            </ul>
+          </article>
+        </div>
+
+        <div class="memorial-booking" id="spomen-soba-rezervacija">
+          <div class="memorial-booking-intro">
+            <p class="section-kicker">Dobro došli</p>
+            <h3>Zakažite grupnu ili individualnu posjetu</h3>
+            <p>Pošaljite zahtjev za posjetu. Naš tim će vam se javiti radi potvrde termina.</p>
+          </div>
+          <form id="memorial-booking-form" class="memorial-form" action="/api/spomen-soba/book" method="post">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label" for="memorial-name">Ime i prezime / Naziv organizacije <span aria-hidden="true">*</span></label>
+                <input class="form-control" id="memorial-name" name="name" type="text" autocomplete="name" minlength="2" maxlength="120" required>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="memorial-email">Email adresa <span aria-hidden="true">*</span></label>
+                <input class="form-control" id="memorial-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="memorial-phone">Kontakt telefon <span aria-hidden="true">*</span></label>
+                <input class="form-control" id="memorial-phone" name="phone" type="tel" autocomplete="tel" maxlength="40" required>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="memorial-visitor-type">Tip posjetioca</label>
+                <select class="form-select" id="memorial-visitor-type" name="visitor_type">
+                  <option value="">Odaberite tip posjetioca</option>
+                  <option value="individual_family">Pojedinačno / Porodično</option>
+                  <option value="school">Školska ekskurzija</option>
+                  <option value="tour_operator">Turistička agencija</option>
+                  <option value="official_delegation">Službena delegacija</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="memorial-datetime">Datum i željeno vrijeme posjete</label>
+                <input class="form-control" id="memorial-datetime" name="visit_datetime" type="datetime-local">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="memorial-count">Očekivani broj posjetilaca</label>
+                <input class="form-control" id="memorial-count" name="visitor_count" type="number" min="1" max="10000" step="1" inputmode="numeric">
+              </div>
+              <div class="col-12">
+                <label class="form-label" for="memorial-notes">Dodatne napomene</label>
+                <textarea class="form-control" id="memorial-notes" name="notes" rows="4" maxlength="2000"></textarea>
+              </div>
+              <div class="memorial-honeypot" aria-hidden="true">
+                <label for="memorial-website">Web stranica</label>
+                <input id="memorial-website" name="website" type="text" tabindex="-1" autocomplete="off">
+              </div>
+              <div class="col-12 memorial-submit-row">
+                <button class="btn btn-success memorial-submit" type="submit"><i class="fa-regular fa-calendar-check" aria-hidden="true"></i> Pošalji zahtjev za posjetu</button>
+                <p class="memorial-required-note">Polja označena zvjezdicom su obavezna.</p>
+              </div>
+            </div>
+            <div id="memorial-booking-status" class="memorial-booking-status" role="status" aria-live="polite" hidden></div>
+          </form>
+        </div>
       </div>
     </section>
 

@@ -11,12 +11,21 @@ import secrets
 import sqlite3
 import time
 import threading
+import unicodedata
 from contextlib import closing
-from flask import Flask, request, jsonify, redirect, send_from_directory, url_for, session
+from functools import wraps
+from html.parser import HTMLParser
+from urllib.parse import urlparse, parse_qs
+from flask import (
+    Flask, request, jsonify, redirect, send_from_directory, url_for, session,
+    render_template, flash, abort
+)
 from flask_mail import Mail, Message
 from werkzeug.utils import secure_filename
 from werkzeug.security import check_password_hash
 from dotenv import load_dotenv
+from PIL import Image, UnidentifiedImageError
+import bleach
 import resend
 from urllib.parse import quote
 from newsletter_service import (
@@ -40,7 +49,7 @@ SUPABASE_ADMIN_EMAIL = os.environ.get(
     'zeleneberetke.savezmladihsg@gmail.com'
 ).strip().lower()
 SUPABASE_TABLE = os.environ.get('SUPABASE_TABLE', 'messages').strip()
-NEWS_TABLE = os.environ.get('NEWS_TABLE', 'news').strip()
+NEWS_TABLE = os.environ.get('NEWS_TABLE', '').strip()
 MEMBERS_TABLE = os.environ.get('MEMBERS_TABLE', 'members').strip()
 ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', '').strip()
 ADMIN_PASSWORD_HASH = os.environ.get('ADMIN_PASSWORD_HASH', '').strip()
@@ -76,7 +85,7 @@ if not (ADMIN_PASSWORD_HASH or ADMIN_PASSWORD):
 if IS_PRODUCTION and not ADMIN_PASSWORD_HASH:
     raise RuntimeError('Configure ADMIN_PASSWORD_HASH in production.')
 
-app = Flask(__name__, static_folder='.', template_folder='.')
+app = Flask(__name__, static_folder='static', template_folder='.')
 app.config.update({
     'SECRET_KEY': SECRET_KEY or secrets.token_urlsafe(32),
     'MAIL_SERVER': MAIL_SERVER,
@@ -92,6 +101,7 @@ app.config.update({
         'SESSION_COOKIE_SECURE', '1' if IS_PRODUCTION else '0'
     ).strip().lower() in ('1', 'true', 'yes'),
     'PERMANENT_SESSION_LIFETIME': datetime.timedelta(hours=8),
+    'MAX_CONTENT_LENGTH': 20 * 1024 * 1024,
 })
 mail = Mail(app)
 app.secret_key = app.config['SECRET_KEY']
@@ -110,6 +120,27 @@ NEWSLETTER_RATE_WINDOW_SECONDS = 15 * 60
 # upload folder for news images
 UPLOAD_DIR = Path('assets') / 'uploads'
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+NEWS_UPLOAD_DIR = Path(app.root_path) / 'static' / 'uploads' / 'news'
+NEWS_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+NEWS_LOCK = threading.RLock()
+NEWS_CATEGORIES = {
+    'obavjestenje': '📌 Obavještenje',
+    'humanitarna': '🤝 Humanitarna akcija',
+    'aktivnosti': '⚽ Aktivnosti i Sport',
+    'historija': '📜 Historija',
+}
+LEGACY_NEWS_CATEGORIES = {
+    'najave': 'Najave',
+    'historiografija': 'Historiografija',
+    'saopstenja': 'Saopštenja',
+}
+NEWS_STATUSES = {'published', 'draft', 'archived'}
+NEWS_IMAGE_URL_PREFIX = '/static/uploads/news/'
+NEWS_ALLOWED_BODY_TAGS = {
+    'a', 'blockquote', 'br', 'code', 'em', 'h1', 'h2', 'h3', 'hr', 'img',
+    'li', 'ol', 'p', 'pre', 's', 'span', 'strong', 'table', 'tbody', 'td',
+    'th', 'thead', 'tr', 'u', 'ul'
+}
 
 # Optional CORS support for explicitly trusted local development origins.
 DEV_ALLOW_CORS = (
@@ -144,12 +175,8 @@ if DEV_ALLOW_CORS and not IS_PRODUCTION:
             return ('', 204)
 
 # Human-readable category labels
-CATEGORY_LABELS = {
-    'obavjestenje': '📌 Obavještenje',
-    'humanitarna': '🤝 Humanitarna akcija',
-    'aktivnosti': '⚽ Aktivnosti i Sport',
-    'historija': '📜 Historija'
-}
+CATEGORY_LABELS = dict(NEWS_CATEGORIES)
+CATEGORY_LABELS.update(LEGACY_NEWS_CATEGORIES)
 
 supabase = None
 SUPABASE_COLUMNS = []
@@ -189,34 +216,62 @@ def save_local(entry):
     output_file.write_text(json.dumps(existing, indent=2, ensure_ascii=False), encoding='utf-8')
 
 
-def save_news_local(entry):
+def _read_news_entries_unlocked():
     output_file = DATA_DIR / 'news.json'
-    if output_file.exists():
-        try:
-            existing = json.loads(output_file.read_text(encoding='utf-8'))
-            if not isinstance(existing, list):
-                existing = []
-        except Exception:
-            existing = []
-    else:
-        existing = []
+    if not output_file.exists():
+        return []
+    try:
+        existing = json.loads(output_file.read_text(encoding='utf-8'))
+    except (OSError, json.JSONDecodeError):
+        app.logger.exception('News data could not be read.')
+        return []
+    if not isinstance(existing, list) or any(not isinstance(item, dict) for item in existing):
+        app.logger.error('News data file has an invalid structure.')
+        return []
+    return existing
 
+
+def _write_news_entries_unlocked(entries):
+    output_file = DATA_DIR / 'news.json'
+    output_file.parent.mkdir(parents=True, exist_ok=True)
+    temporary_file = output_file.with_name(f'{output_file.name}.{uuid.uuid4().hex}.tmp')
+    temporary_file.write_text(
+        json.dumps(entries, indent=2, ensure_ascii=False),
+        encoding='utf-8'
+    )
+    temporary_file.replace(output_file)
+
+
+def save_news_local(entry):
     entry_copy = dict(entry)
-    # ensure id and created_at
     if not entry_copy.get('id'):
         entry_copy['id'] = str(uuid.uuid4())
     if not entry_copy.get('created_at') and entry_copy.get('created'):
         entry_copy['created_at'] = entry_copy['created']
-    # normalize optional fields
     if entry_copy.get('pinned') is None:
         entry_copy['pinned'] = False
     if entry_copy.get('status') is None:
         entry_copy['status'] = 'published'
-    if entry_copy.get('scheduled_at'):
-        # keep as-is; frontend may send ISO string
-        pass
-    existing.append(entry_copy)
-    output_file.write_text(json.dumps(existing, indent=2, ensure_ascii=False), encoding='utf-8')
+    with NEWS_LOCK:
+        existing = _read_news_entries_unlocked()
+        existing.append(entry_copy)
+        _write_news_entries_unlocked(existing)
+
+
+def upsert_news_local(entry):
+    entry_copy = dict(entry)
+    if not entry_copy.get('id'):
+        raise ValueError('News entry must have an id.')
+    with NEWS_LOCK:
+        existing = _read_news_entries_unlocked()
+        for index, current in enumerate(existing):
+            if str(current.get('id')) == str(entry_copy['id']):
+                existing[index] = entry_copy
+                break
+        else:
+            existing.append(entry_copy)
+        _write_news_entries_unlocked(existing)
+    return True
 
 
 def load_events_local():
@@ -246,13 +301,8 @@ def save_events_local(events):
 
 
 def load_news_local():
-    output_file = DATA_DIR / 'news.json'
-    if not output_file.exists():
-        return []
-    try:
-        existing = json.loads(output_file.read_text(encoding='utf-8'))
-        if not isinstance(existing, list):
-            return []
+    with NEWS_LOCK:
+        existing = _read_news_entries_unlocked()
         updated = False
         for item in existing:
             if not item.get('id'):
@@ -262,62 +312,33 @@ def load_news_local():
                 item['created_at'] = item['created']
                 updated = True
         if updated:
-            output_file.write_text(json.dumps(existing, indent=2, ensure_ascii=False), encoding='utf-8')
+            _write_news_entries_unlocked(existing)
         return existing
-    except Exception:
-        return []
 
 
 def delete_news_local(news_id):
-    output_file = DATA_DIR / 'news.json'
-    if not output_file.exists():
-        return False
-    try:
-        existing = json.loads(output_file.read_text(encoding='utf-8'))
-        if not isinstance(existing, list):
-            return False
+    with NEWS_LOCK:
+        existing = _read_news_entries_unlocked()
         filtered = [item for item in existing if str(item.get('id')) != str(news_id)]
         if len(filtered) == len(existing):
             return False
-        output_file.write_text(json.dumps(filtered, indent=2, ensure_ascii=False), encoding='utf-8')
+        _write_news_entries_unlocked(filtered)
         return True
-    except Exception:
-        return False
 
 
 def update_news_local(news_id, updated_entry):
-    output_file = DATA_DIR / 'news.json'
-    if not output_file.exists():
-        return False
-    try:
-        existing = json.loads(output_file.read_text(encoding='utf-8'))
-        if not isinstance(existing, list):
-            return False
-        updated = False
+    with NEWS_LOCK:
+        existing = _read_news_entries_unlocked()
         for idx, item in enumerate(existing):
             if str(item.get('id')) == str(news_id):
                 entry_copy = dict(item)
-                entry_copy['title'] = updated_entry.get('title', entry_copy.get('title', ''))
-                entry_copy['body'] = updated_entry.get('body', entry_copy.get('body', ''))
-                entry_copy['image_url'] = updated_entry.get('image_url', entry_copy.get('image_url', ''))
-                if updated_entry.get('category') is not None:
-                    entry_copy['category'] = updated_entry.get('category', entry_copy.get('category', ''))
-                # optional fields: pinned, status, scheduled_at
-                if 'pinned' in updated_entry:
-                    entry_copy['pinned'] = bool(updated_entry.get('pinned'))
-                if 'status' in updated_entry and updated_entry.get('status') is not None:
-                    entry_copy['status'] = updated_entry.get('status')
-                if 'scheduled_at' in updated_entry and updated_entry.get('scheduled_at'):
-                    entry_copy['scheduled_at'] = updated_entry.get('scheduled_at')
-                entry_copy['created_at'] = entry_copy.get('created_at') or entry_copy.get('created', datetime.datetime.utcnow().isoformat() + 'Z')
+                entry_copy.update(updated_entry)
+                entry_copy['created_at'] = entry_copy.get('created_at') or entry_copy.get(
+                    'created', datetime.datetime.now(datetime.timezone.utc).isoformat()
+                )
                 existing[idx] = entry_copy
-                updated = True
-                break
-        if not updated:
-            return False
-        output_file.write_text(json.dumps(existing, indent=2, ensure_ascii=False), encoding='utf-8')
-        return True
-    except Exception:
+                _write_news_entries_unlocked(existing)
+                return True
         return False
 
 
@@ -416,18 +437,45 @@ def index():
     host = request.host.lower()
     site_name = (os.environ.get('WEBSITE_SITE_NAME') or '').lower()
     if 'savez-mladih-admin' in host or 'savez-mladih-admin' in site_name:
-        return app.send_static_file('admin-panel-savez.html')
-    return app.send_static_file('index.html')
+        return redirect(url_for('admin_login'))
+    return send_from_directory(app.root_path, 'index.html')
 
 
 @app.route('/admin-panel-savez.html')
 def admin_panel_savez_html():
-    return app.send_static_file('admin-panel-savez.html')
+    endpoint = 'admin_dashboard' if session.get('admin_logged_in') else 'admin_login'
+    return redirect(url_for(endpoint))
 
 
 @app.route('/admin')
 def admin_panel_route():
-    return app.send_static_file('admin-panel-savez.html')
+    endpoint = 'admin_dashboard' if session.get('admin_logged_in') else 'admin_login'
+    return redirect(url_for(endpoint))
+
+
+def admin_page_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not session.get('admin_logged_in'):
+            return redirect(url_for('admin_login'))
+        response = app.make_response(view(*args, **kwargs))
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+    return wrapped
+
+
+def admin_csrf_token():
+    token = session.get('admin_csrf_token')
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session['admin_csrf_token'] = token
+    return token
+
+
+def valid_admin_csrf():
+    expected = session.get('admin_csrf_token', '')
+    supplied = request.headers.get('X-CSRF-Token') or request.form.get('csrf_token', '')
+    return bool(expected and supplied) and hmac.compare_digest(expected, supplied)
 
 
 def get_client_ip():
@@ -440,8 +488,8 @@ def get_client_ip():
 
 
 def save_news_to_supabase(entry):
-    if not supabase:
-        return False, 'Supabase client not configured'
+    if not supabase or not NEWS_TABLE:
+        return False, 'Supabase news table is not configured'
     try:
         payload = {
             'title': entry.get('title', ''),
@@ -459,6 +507,226 @@ def save_news_to_supabase(entry):
         return True, None
     except Exception as err:
         return False, str(err)
+
+
+def sanitize_news_html(value):
+    def allowed_attribute(tag, name, attribute_value):
+        if tag == 'a' and name in {'href', 'title', 'target', 'rel'}:
+            if name == 'href':
+                parsed = urlparse(attribute_value)
+                return (
+                    not parsed.scheme
+                    or parsed.scheme in {'http', 'https', 'mailto'}
+                ) and not attribute_value.lstrip().lower().startswith('javascript:')
+            return name != 'target' or attribute_value in {'_blank', '_self'}
+        if tag == 'img' and name in {'src', 'alt', 'width', 'height'}:
+            if name == 'src':
+                return attribute_value.startswith(
+                    (NEWS_IMAGE_URL_PREFIX, '/assets/uploads/')
+                )
+            if name in {'width', 'height'}:
+                return attribute_value.isdigit() and int(attribute_value) <= 2400
+            return True
+        if tag in {'td', 'th'} and name in {'colspan', 'rowspan'}:
+            return attribute_value.isdigit() and 1 <= int(attribute_value) <= 12
+        return False
+
+    return bleach.clean(
+        value or '',
+        tags=NEWS_ALLOWED_BODY_TAGS,
+        attributes=allowed_attribute,
+        protocols={'http', 'https', 'mailto'},
+        strip=True,
+        strip_comments=True,
+    )
+
+
+def news_plain_text(value):
+    return html_lib.unescape(bleach.clean(value or '', tags=[], strip=True)).strip()
+
+
+def slugify_news_title(value):
+    value = (value or '').strip().lower().replace('đ', 'd')
+    value = unicodedata.normalize('NFKD', value)
+    value = ''.join(char for char in value if not unicodedata.combining(char))
+    return re.sub(r'[^a-z0-9]+', '-', value).strip('-')[:120].strip('-')
+
+
+class _IframeSourceParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.source = ''
+
+    def handle_starttag(self, tag, attrs):
+        if tag == 'iframe' and not self.source:
+            self.source = dict(attrs).get('src', '')
+
+
+def normalize_news_video_url(value):
+    value = (value or '').strip()
+    if '<' in value and 'iframe' in value.lower():
+        parser = _IframeSourceParser()
+        parser.feed(value[:5000])
+        parser.close()
+        value = parser.source
+    parsed = urlparse(value)
+    if parsed.scheme != 'https' or not parsed.hostname:
+        raise ValueError('Koristite HTTPS YouTube ili Vimeo poveznicu.')
+    hostname = parsed.hostname.lower()
+    youtube_id = ''
+    if hostname in {'youtu.be', 'www.youtu.be'}:
+        youtube_id = parsed.path.strip('/').split('/')[0]
+    elif hostname in {
+        'youtube.com', 'www.youtube.com', 'm.youtube.com',
+        'youtube-nocookie.com', 'www.youtube-nocookie.com'
+    }:
+        if parsed.path == '/watch':
+            youtube_id = parse_qs(parsed.query).get('v', [''])[0]
+        elif parsed.path.startswith('/embed/'):
+            youtube_id = parsed.path.split('/')[2]
+    if youtube_id and re.fullmatch(r'[A-Za-z0-9_-]{6,20}', youtube_id):
+        return f'https://www.youtube-nocookie.com/embed/{youtube_id}'
+    if hostname in {'vimeo.com', 'www.vimeo.com', 'player.vimeo.com'}:
+        vimeo_id = parsed.path.strip('/').split('/')[-1]
+        if vimeo_id.isdigit() and len(vimeo_id) <= 12:
+            return f'https://player.vimeo.com/video/{vimeo_id}'
+    raise ValueError('Video mora biti sa YouTubea ili Vimea.')
+
+
+def save_news_image(uploaded_file):
+    original_name = secure_filename(uploaded_file.filename or '')
+    extension = Path(original_name).suffix.lower()
+    if not original_name or extension not in {'.png', '.jpg', '.jpeg', '.webp'}:
+        raise ValueError('Dozvoljeni su PNG, JPG, JPEG i WebP formati.')
+
+    uploaded_file.stream.seek(0, os.SEEK_END)
+    file_size = uploaded_file.stream.tell()
+    uploaded_file.stream.seek(0)
+    if file_size <= 0 or file_size > 8 * 1024 * 1024:
+        raise ValueError('Slika mora biti manja od 8 MB.')
+
+    try:
+        with Image.open(uploaded_file.stream) as image:
+            image_format = image.format
+            width, height = image.size
+            if width * height > 25_000_000:
+                raise ValueError('Dimenzije slike su prevelike.')
+            image.verify()
+        extension_by_format = {'PNG': '.png', 'JPEG': '.jpg', 'WEBP': '.webp'}
+        output_extension = extension_by_format.get(image_format)
+        if not output_extension:
+            raise ValueError('Datoteka nije podržana slika.')
+
+        uploaded_file.stream.seek(0)
+        filename = f'{uuid.uuid4().hex}{output_extension}'
+        destination = NEWS_UPLOAD_DIR / filename
+        with Image.open(uploaded_file.stream) as image:
+            image.load()
+            if image_format == 'JPEG':
+                image = image.convert('RGB')
+                image.save(destination, format='JPEG', optimize=True, quality=88)
+            elif image_format == 'WEBP':
+                if image.mode not in {'RGB', 'RGBA'}:
+                    image = image.convert('RGBA' if 'A' in image.getbands() else 'RGB')
+                image.save(destination, format='WEBP', method=6, quality=88)
+            else:
+                image.save(destination, format='PNG', optimize=True)
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as err:
+        raise ValueError('Datoteka nije ispravna slika.') from err
+    finally:
+        uploaded_file.stream.seek(0)
+    return f'{NEWS_IMAGE_URL_PREFIX}{filename}'
+
+
+def merge_news_entries(remote_entries=None):
+    local_entries = load_news_local()
+    local_by_id = {str(item.get('id')): item for item in local_entries if item.get('id')}
+    merged = []
+    seen = set()
+    for remote_item in remote_entries or []:
+        if not isinstance(remote_item, dict):
+            continue
+        news_id = str(remote_item.get('id') or '')
+        local_item = local_by_id.get(news_id, {})
+        merged_item = {**remote_item, **local_item}
+        merged_item.setdefault('status', 'published')
+        merged_item.setdefault('view_count', merged_item.get('views', 0))
+        merged.append(merged_item)
+        if news_id:
+            seen.add(news_id)
+    merged.extend(item for item in local_entries if str(item.get('id')) not in seen)
+    return sorted(
+        merged,
+        key=lambda item: item.get('published_at') or item.get('created_at') or item.get('created', ''),
+        reverse=True,
+    )
+
+
+def load_admin_news_entries():
+    remote_entries = []
+    if supabase and NEWS_TABLE:
+        try:
+            result = supabase.from_(NEWS_TABLE).select('*').order(
+                'created_at', desc=True
+            ).limit(1000).execute()
+            if getattr(result, 'error', None):
+                app.logger.error('Supabase news list failed: %s', result.error)
+            else:
+                remote_entries = getattr(result, 'data', None) or []
+        except Exception:
+            app.logger.exception('Supabase news list failed.')
+    return merge_news_entries(remote_entries)
+
+
+def sync_news_to_supabase(entry, creating=False):
+    if not supabase or not NEWS_TABLE:
+        return True, None
+    if creating:
+        return save_news_to_supabase(entry)
+    try:
+        result = supabase.from_(NEWS_TABLE).update({
+            'title': entry.get('title', ''),
+            'body': entry.get('body', ''),
+            'image_url': entry.get('image_url', ''),
+            'category': entry.get('category', ''),
+        }).eq('id', entry.get('id')).execute()
+        error = getattr(result, 'error', None)
+        return error is None, error
+    except Exception as err:
+        app.logger.exception('Supabase news update failed.')
+        return False, err
+
+
+def entry_image_urls(entry):
+    urls = [entry.get('image_url', '')]
+    gallery = entry.get('gallery_images') or []
+    if isinstance(gallery, list):
+        urls.extend(gallery)
+    urls.extend(re.findall(
+        r'<img\b[^>]*\bsrc=["\']([^"\']+)',
+        entry.get('body', '') or '',
+        re.IGNORECASE,
+    ))
+    return {
+        value for value in urls
+        if isinstance(value, str) and value.startswith(NEWS_IMAGE_URL_PREFIX)
+    }
+
+
+def delete_orphaned_news_images(deleted_entry, remaining_entries):
+    still_used = set()
+    for entry in remaining_entries:
+        still_used.update(entry_image_urls(entry))
+    for image_url in entry_image_urls(deleted_entry):
+        if image_url in still_used:
+            continue
+        filename = image_url[len(NEWS_IMAGE_URL_PREFIX):]
+        if Path(filename).name != filename:
+            continue
+        try:
+            (NEWS_UPLOAD_DIR / filename).unlink(missing_ok=True)
+        except OSError:
+            app.logger.exception('Could not remove orphaned news image %s.', filename)
 
 
 def save_uploaded_file(file_storage):
@@ -530,11 +798,17 @@ def verify_admin_password(password):
 
 
 def is_admin_authenticated(password_from_form=None):
-    if session.get('is_admin'):
+    if session.get('admin_logged_in') or session.get('is_admin'):
         return True
     password = password_from_form or request.headers.get('X-Admin-Password', '').strip()
     authenticated, _ = verify_admin_password(password)
     return authenticated
+
+
+def is_news_mutation_authorized(password_from_form=None):
+    if session.get('admin_logged_in') or session.get('is_admin'):
+        return valid_admin_csrf()
+    return is_admin_authenticated(password_from_form)
 
 
 def is_admin_api_authenticated():
@@ -1320,6 +1594,7 @@ def api_login():
     if authenticated:
         session.clear()
         session['is_admin'] = True
+        session['admin_logged_in'] = True
         session.permanent = True
         return jsonify({'ok': True}), 200
     return jsonify({'ok': False, 'error': 'Neispravna lozinka.'}), 401
@@ -1333,7 +1608,13 @@ def api_logout():
 
 @app.route('/api/me', methods=['GET'])
 def api_me():
-    return jsonify({'is_admin': bool(session.get('is_admin', False))}), 200
+    is_admin = bool(session.get('is_admin') or session.get('admin_logged_in'))
+    response_data = {'is_admin': is_admin}
+    if is_admin:
+        response_data['csrf_token'] = admin_csrf_token()
+    response = jsonify(response_data)
+    response.headers['Cache-Control'] = 'no-store'
+    return response, 200
 
 
 @app.route('/api/members', methods=['GET'])
@@ -1638,7 +1919,144 @@ def api_member_protocol(member_id):
 
 @app.route('/admin-clanstvo.html')
 def admin_membership_html():
-    return app.send_static_file('admin-clanstvo.html')
+    return send_from_directory(app.root_path, 'admin-clanstvo.html')
+
+
+@app.route('/api/spomen-soba/book', methods=['POST'])
+def book_memorial_room():
+    if request.content_length and request.content_length > 12_000:
+        return jsonify({'ok': False, 'error': 'Zahtjev je prevelik.'}), 413
+
+    data = request.get_json(silent=True) if request.is_json else None
+    if not isinstance(data, dict):
+        return jsonify({'ok': False, 'error': 'Podaci forme nisu ispravni.'}), 400
+
+    def field(name):
+        value = data.get(name, '')
+        return value.strip() if isinstance(value, str) else ''
+
+    string_fields = (
+        'name', 'email', 'phone', 'visitor_type', 'visit_datetime',
+        'notes', 'website'
+    )
+    if any(
+        name in data and data[name] is not None and not isinstance(data[name], str)
+        for name in string_fields
+    ):
+        return jsonify({'ok': False, 'error': 'Podaci forme nisu ispravni.'}), 400
+
+    name = field('name')
+    email = field('email')
+    phone = field('phone')
+    visitor_type = field('visitor_type')
+    visit_datetime = field('visit_datetime')
+    raw_visitor_count = data.get('visitor_count', '')
+    if raw_visitor_count is None or raw_visitor_count == '':
+        visitor_count = ''
+    elif isinstance(raw_visitor_count, int) and not isinstance(raw_visitor_count, bool):
+        visitor_count = str(raw_visitor_count)
+    elif isinstance(raw_visitor_count, str):
+        visitor_count = raw_visitor_count.strip()
+    else:
+        return jsonify({'ok': False, 'error': 'Broj posjetilaca nije ispravan.'}), 400
+    notes = field('notes')
+
+    if field('website'):
+        return jsonify({'ok': False, 'error': 'Zahtjev nije moguće poslati.'}), 400
+    if not name or not email or not phone:
+        return jsonify({'ok': False, 'error': 'Ime, email i kontakt telefon su obavezni.'}), 400
+    if len(name) < 2 or len(name) > 120:
+        return jsonify({'ok': False, 'error': 'Ime mora imati između 2 i 120 znakova.'}), 400
+    if len(email) > 254 or not re.fullmatch(EMAIL_PATTERN, email):
+        return jsonify({'ok': False, 'error': 'Unesite ispravnu email adresu.'}), 400
+    if len(phone) > 40 or not re.fullmatch(r'^\+?[0-9 ()/-]{7,40}$', phone):
+        return jsonify({'ok': False, 'error': 'Unesite ispravan broj telefona.'}), 400
+    if len(notes) > 2000:
+        return jsonify({'ok': False, 'error': 'Napomena može imati najviše 2.000 znakova.'}), 400
+
+    visitor_types = {
+        'individual_family': 'Pojedinačno / Porodično',
+        'school': 'Školska ekskurzija',
+        'tour_operator': 'Turistička agencija',
+        'official_delegation': 'Službena delegacija',
+    }
+    if visitor_type and visitor_type not in visitor_types:
+        return jsonify({'ok': False, 'error': 'Odabrani tip posjetioca nije ispravan.'}), 400
+    if visit_datetime:
+        try:
+            datetime.datetime.fromisoformat(visit_datetime)
+        except ValueError:
+            return jsonify({'ok': False, 'error': 'Unesite ispravan datum i vrijeme posjete.'}), 400
+    if visitor_count:
+        if not re.fullmatch(r'\d{1,5}', visitor_count) or not 1 <= int(visitor_count) <= 10000:
+            return jsonify({'ok': False, 'error': 'Broj posjetilaca mora biti između 1 i 10.000.'}), 400
+
+    try:
+        retry_after = contact_rate_limit_retry_after()
+    except sqlite3.Error:
+        app.logger.exception('Memorial room booking rate limiter failed')
+        return jsonify({'ok': False, 'error': 'Slanje zahtjeva trenutno nije dostupno.'}), 503
+    if retry_after:
+        response = jsonify({
+            'ok': False,
+            'error': 'Previše zahtjeva. Pokušajte ponovo kasnije.'
+        })
+        response.headers['Retry-After'] = str(retry_after)
+        return response, 429
+
+    if not RESEND_API_KEY:
+        app.logger.error('Memorial room booking email failed: RESEND_API_KEY is not configured')
+        return jsonify({'ok': False, 'error': 'Zahtjev trenutno nije moguće poslati. Pokušajte kasnije.'}), 500
+
+    def safe_email_value(value):
+        return html_lib.escape(value or 'Nije navedeno').replace('\n', '<br>')
+
+    visit_type_label = visitor_types.get(visitor_type, 'Nije navedeno')
+    email_html = f"""<!doctype html>
+<html lang="bs">
+<body style="margin:0;padding:28px;background:#07110a;font-family:Arial,sans-serif;color:#eef4ec;">
+  <main style="max-width:640px;margin:auto;padding:28px;border:1px solid #735f2b;border-radius:16px;background:#102018;">
+    <p style="margin:0 0 8px;color:#d4af37;font-size:12px;font-weight:bold;letter-spacing:2px;">SAVEZ MLADIH · ZELENE BERETKE</p>
+    <h1 style="margin:0 0 22px;color:#f5f0df;font-size:24px;">Novi zahtjev za posjetu spomen sobi</h1>
+    <table role="presentation" style="width:100%;border-collapse:collapse;font-size:15px;line-height:1.55;">
+      <tr><td style="padding:9px 0;color:#aab8a9;">Ime / organizacija</td><td style="padding:9px 0;color:#fff;">{safe_email_value(name)}</td></tr>
+      <tr><td style="padding:9px 0;color:#aab8a9;">Email</td><td style="padding:9px 0;color:#fff;">{safe_email_value(email)}</td></tr>
+      <tr><td style="padding:9px 0;color:#aab8a9;">Telefon</td><td style="padding:9px 0;color:#fff;">{safe_email_value(phone)}</td></tr>
+      <tr><td style="padding:9px 0;color:#aab8a9;">Tip posjetioca</td><td style="padding:9px 0;color:#fff;">{visit_type_label}</td></tr>
+      <tr><td style="padding:9px 0;color:#aab8a9;">Željeni termin</td><td style="padding:9px 0;color:#fff;">{safe_email_value(visit_datetime)}</td></tr>
+      <tr><td style="padding:9px 0;color:#aab8a9;">Broj posjetilaca</td><td style="padding:9px 0;color:#fff;">{safe_email_value(visitor_count)}</td></tr>
+    </table>
+    <hr style="margin:18px 0;border:0;border-top:1px solid rgba(212,175,55,.25);">
+    <h2 style="margin:0 0 8px;color:#d4af37;font-size:16px;">Dodatne napomene</h2>
+    <p style="margin:0;color:#eef4ec;line-height:1.6;">{safe_email_value(notes)}</p>
+  </main>
+</body>
+</html>"""
+
+    try:
+        resend.api_key = RESEND_API_KEY
+        sender = os.environ.get(
+            'RESEND_FROM',
+            'Savez Mladih <onboarding@resend.dev>'
+        ).strip()
+        resend.Emails.send({
+            'from': sender,
+            'to': OFFICIAL_EMAIL,
+            'reply_to': email,
+            'subject': f"Zahtjev za posjetu spomen sobi — {' '.join(name.splitlines())}",
+            'html': email_html,
+        })
+    except Exception:
+        app.logger.exception('Memorial room booking email could not be sent')
+        return jsonify({
+            'ok': False,
+            'error': 'Zahtjev trenutno nije moguće poslati. Pokušajte kasnije.'
+        }), 500
+
+    return jsonify({
+        'ok': True,
+        'message': 'Hvala! Vaš zahtjev za posjetu je uspješno poslan.'
+    }), 200
 
 
 @app.route('/api/contact', methods=['POST'])
@@ -2059,46 +2477,70 @@ def update_admin_event(event_id):
 
 @app.route('/api/news', methods=['GET'])
 def news_list():
-    news_items = load_news_local()
-    if supabase and NEWS_TABLE:
-        try:
-            result = supabase.from_(NEWS_TABLE).select('*').order('created_at', desc=True).limit(20).execute()
-            data = getattr(result, 'data', None) or []
-            if data:
-                return jsonify(data), 200
-        except Exception as err:
-            print('News fetch failed:', err)
-    news_items = sorted(news_items, key=lambda item: item.get('created_at') or item.get('created', ''), reverse=True)
-    # attach human-readable label
+    news_items = load_admin_news_entries()
+    now = datetime.datetime.now(datetime.timezone.utc)
+    public_items = []
     for item in news_items:
-        cat = item.get('category')
-        item['category_label'] = CATEGORY_LABELS.get(cat, cat or '')
-    return jsonify(news_items), 200
+        if item.get('status', 'published') != 'published':
+            continue
+        scheduled_at = item.get('scheduled_at')
+        if scheduled_at:
+            try:
+                scheduled = datetime.datetime.fromisoformat(
+                    str(scheduled_at).replace('Z', '+00:00')
+                )
+                if scheduled.tzinfo is None:
+                    scheduled = scheduled.replace(tzinfo=datetime.timezone.utc)
+                if scheduled > now:
+                    continue
+            except ValueError:
+                app.logger.warning('Skipping news with invalid scheduled_at: %s', item.get('id'))
+                continue
+        public_item = dict(item)
+        public_item['body'] = sanitize_news_html(public_item.get('body', ''))
+        public_item['category_label'] = CATEGORY_LABELS.get(
+            public_item.get('category'),
+            public_item.get('category') or '',
+        )
+        try:
+            public_item['view_count'] = max(
+                0, int(public_item.get('view_count', public_item.get('views', 0)) or 0)
+            )
+        except (TypeError, ValueError):
+            public_item['view_count'] = 0
+        public_items.append(public_item)
+    return jsonify(public_items[:20]), 200
 
 
 @app.route('/api/news', methods=['POST'])
 def news_create():
+    password = request.form.get('password', '').strip()
+    if not is_news_mutation_authorized(password):
+        return jsonify({'ok': False, 'error': 'Neautorizovan pristup.'}), 401
+
     title = request.form.get('title', '').strip()
-    body = request.form.get('body', '').strip()
+    body = sanitize_news_html(request.form.get('body', '').strip())
     image_url = request.form.get('image_url', '').strip()
     pinned = request.form.get('pinned', '').strip().lower() in ('1','true','yes')
     status = request.form.get('status', '').strip() or 'published'
     scheduled_at = request.form.get('scheduled_at', '').strip() or ''
-    password = request.form.get('password', '').strip()
     category = request.form.get('category', '').strip() or 'obavjestenje'
-    # handle file upload
-    file = request.files.get('image_file')
-    if file:
-        saved = save_uploaded_file(file)
-        if saved:
-            image_url = saved
-
-    if not title or not body:
+    if not title or len(title) > 160 or not news_plain_text(body):
         return jsonify({'ok': False, 'error': 'Naslov i tekst su obavezni.'}), 400
-    if not is_admin_authenticated(password):
-        return jsonify({'ok': False, 'error': 'Neautorizovan pristup.'}), 401
+    if status not in NEWS_STATUSES:
+        return jsonify({'ok': False, 'error': 'Status vijesti nije ispravan.'}), 400
 
-    created_at = datetime.datetime.utcnow().isoformat() + 'Z'
+    file = request.files.get('image_file')
+    if file and file.filename:
+        try:
+            image_url = save_news_image(file)
+        except ValueError as err:
+            return jsonify({'ok': False, 'error': str(err)}), 400
+        except OSError:
+            app.logger.exception('News image upload failed.')
+            return jsonify({'ok': False, 'error': 'Slika se ne može spremiti.'}), 500
+
+    created_at = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z')
     entry = {
         'id': str(uuid.uuid4()),
         'title': title,
@@ -2112,7 +2554,7 @@ def news_create():
     }
 
     saved_to_supabase = False
-    if SUPABASE_URL and SUPABASE_CLIENT_KEY:
+    if supabase and NEWS_TABLE:
         saved_to_supabase, _ = save_news_to_supabase(entry)
     save_news_local(entry)
 
@@ -2121,25 +2563,29 @@ def news_create():
 
 @app.route('/api/news/update', methods=['POST'])
 def news_update():
+    password = request.form.get('password', '').strip()
+    if not is_news_mutation_authorized(password):
+        return jsonify({'ok': False, 'error': 'Neautorizovan pristup.'}), 401
+
     news_id = request.form.get('id', '').strip()
     title = request.form.get('title', '').strip()
-    body = request.form.get('body', '').strip()
+    body = sanitize_news_html(request.form.get('body', '').strip())
     image_url = request.form.get('image_url', '').strip()
-    password = request.form.get('password', '').strip()
     category = request.form.get('category', '').strip() or None
-    # handle file upload
-    file = request.files.get('image_file')
-    if file:
-        saved = save_uploaded_file(file)
-        if saved:
-            image_url = saved
-
     if not news_id:
         return jsonify({'ok': False, 'error': 'ID vijesti je obavezan.'}), 400
-    if not title or not body:
+    if not title or len(title) > 160 or not news_plain_text(body):
         return jsonify({'ok': False, 'error': 'Naslov i tekst su obavezni.'}), 400
-    if not is_admin_authenticated(password):
-        return jsonify({'ok': False, 'error': 'Neautorizovan pristup.'}), 401
+
+    file = request.files.get('image_file')
+    if file and file.filename:
+        try:
+            image_url = save_news_image(file)
+        except ValueError as err:
+            return jsonify({'ok': False, 'error': str(err)}), 400
+        except OSError:
+            app.logger.exception('News image upload failed.')
+            return jsonify({'ok': False, 'error': 'Slika se ne može spremiti.'}), 500
 
     updated_entry = {
         'title': title,
@@ -2180,10 +2626,10 @@ def news_delete():
     news_id = request.form.get('id', '').strip()
     password = request.form.get('password', '').strip()
 
+    if not is_news_mutation_authorized(password):
+        return jsonify({'ok': False, 'error': 'Neautorizovan pristup.'}), 401
     if not news_id:
         return jsonify({'ok': False, 'error': 'ID vijesti je obavezan.'}), 400
-    if not is_admin_authenticated(password):
-        return jsonify({'ok': False, 'error': 'Neautorizovan pristup.'}), 401
 
     deleted_local = delete_news_local(news_id)
     deleted_supabase = False
@@ -2207,9 +2653,491 @@ def news_delete():
     return jsonify({'ok': True, 'deleted_local': deleted_local, 'deleted_supabase': deleted_supabase}), 200
 
 
-@app.route('/<path:filename>')
-def static_files(filename):
-    return send_from_directory('.', filename)
+def _render_news_editor(entry=None, form_data=None, status=200):
+    entry = dict(entry or {})
+    values = dict(entry)
+    if form_data:
+        values.update(form_data)
+    body_html = sanitize_news_html(values.get('body', ''))
+    gallery_images = values.get('gallery_images', entry.get('gallery_images', []))
+    if isinstance(gallery_images, str):
+        gallery_images = [gallery_images] if gallery_images else []
+    response = app.make_response(render_template(
+        'admin-panel-savez.html',
+        page='editor',
+        entry=entry,
+        values=values,
+        body_html=body_html,
+        gallery_images=gallery_images,
+        categories=NEWS_CATEGORIES,
+        legacy_categories=LEGACY_NEWS_CATEGORIES,
+        statuses=NEWS_STATUSES,
+        csrf_token=admin_csrf_token(),
+    ))
+    response.status_code = status
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
+def _build_news_entry(form, existing=None):
+    existing = existing or {}
+    title = (form.get('title') or '').strip()
+    if not title or len(title) > 160:
+        raise ValueError('Naslov je obavezan i ne može biti duži od 160 znakova.')
+
+    body = sanitize_news_html(form.get('body', ''))
+    if len(body) > 200_000 or not news_plain_text(body):
+        raise ValueError('Tekst vijesti je obavezan i ne može biti duži od 200.000 znakova.')
+
+    legacy_categories = set(LEGACY_NEWS_CATEGORIES)
+    category = (form.get('category') or existing.get('category') or 'aktivnosti').strip()
+    if category not in NEWS_CATEGORIES and category not in legacy_categories:
+        raise ValueError('Odaberite jednu od ponuđenih kategorija.')
+
+    status = (form.get('status') or existing.get('status') or 'draft').strip().lower()
+    if status not in NEWS_STATUSES:
+        raise ValueError('Status vijesti nije ispravan.')
+
+    now = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z')
+    news_id = str(existing.get('id') or uuid.uuid4())
+    candidate_slug = slugify_news_title(form.get('slug') or title)
+    if not candidate_slug:
+        raise ValueError('Naslov ne može biti pretvoren u URL oznaku.')
+    used_slugs = {
+        str(item.get('slug', '')).lower()
+        for item in load_admin_news_entries()
+        if str(item.get('id')) != news_id
+    }
+    slug = candidate_slug
+    suffix = 2
+    while slug in used_slugs:
+        slug = f'{candidate_slug}-{suffix}'
+        suffix += 1
+
+    description = (form.get('meta_description') or '').strip()
+    keywords = (form.get('meta_keywords') or '').strip()
+    author = (form.get('author') or existing.get('author') or 'Savez Mladih').strip()
+    if len(description) > 180 or len(keywords) > 300 or not author or len(author) > 80:
+        raise ValueError('Provjerite dužinu SEO polja i imena autora.')
+
+    tags = []
+    for raw_tag in (form.get('tags') or '').split(','):
+        tag = raw_tag.strip().lstrip('#').strip()
+        if tag and len(tag) <= 32 and tag.lower() not in {value.lower().lstrip('#') for value in tags}:
+            tags.append(f'#{tag}')
+        if len(tags) == 12:
+            break
+
+    gallery_images = form.getlist('gallery_images')
+    if len(gallery_images) > 30 or any(
+        not image.startswith((NEWS_IMAGE_URL_PREFIX, '/assets/uploads/'))
+        for image in gallery_images
+    ):
+        raise ValueError('Galerija sadrži nevažeću sliku.')
+
+    image_url = (form.get('image_url') or existing.get('image_url') or '').strip()
+    if image_url:
+        parsed_image_url = urlparse(image_url)
+        if not (
+            image_url.startswith((NEWS_IMAGE_URL_PREFIX, '/assets/uploads/'))
+            or (parsed_image_url.scheme == 'https' and parsed_image_url.hostname)
+        ):
+            raise ValueError('Naslovna slika mora biti učitana na sajt ili koristiti HTTPS.')
+
+    video_input = (form.get('video_url') or '').strip()
+    video_url = normalize_news_video_url(video_input) if video_input else ''
+    try:
+        view_count = max(0, int(existing.get('view_count', existing.get('views', 0)) or 0))
+    except (TypeError, ValueError):
+        view_count = 0
+
+    return {
+        'id': news_id,
+        'title': title,
+        'body': body,
+        'image_url': image_url,
+        'category': category,
+        'category_label': NEWS_CATEGORIES.get(category, CATEGORY_LABELS.get(category, category)),
+        'author': author,
+        'slug': slug,
+        'meta_description': description,
+        'meta_keywords': keywords,
+        'tags': tags,
+        'gallery_images': gallery_images,
+        'video_url': video_url,
+        'status': status,
+        'pinned': (form.get('pinned') or '').lower() in {'1', 'true', 'yes', 'on'},
+        'created_at': existing.get('created_at') or existing.get('created') or now,
+        'published_at': (
+            existing.get('published_at') or now if status == 'published'
+            else existing.get('published_at', '')
+        ),
+        'view_count': view_count,
+        'scheduled_at': existing.get('scheduled_at', ''),
+    }
+
+
+@app.route('/admin/login', methods=['GET', 'POST'])
+def admin_login():
+    if session.get('admin_logged_in'):
+        return redirect(url_for('admin_dashboard'))
+    if request.method == 'POST':
+        if not valid_admin_csrf():
+            flash('Sesija je istekla. Osvježite stranicu i pokušajte ponovo.', 'error')
+            return render_template(
+                'admin-panel-savez.html',
+                page='login',
+                csrf_token=admin_csrf_token(),
+            ), 400
+        authenticated, retry_after = verify_admin_password(request.form.get('password', ''))
+        if retry_after:
+            flash('Previše neuspješnih pokušaja. Pokušajte kasnije.', 'error')
+            response = app.make_response(render_template(
+                'admin-panel-savez.html',
+                page='login',
+                csrf_token=admin_csrf_token(),
+            ))
+            response.status_code = 429
+            response.headers['Retry-After'] = str(retry_after)
+            response.headers['Cache-Control'] = 'no-store'
+            return response
+        if authenticated:
+            session.clear()
+            session['admin_logged_in'] = True
+            session['is_admin'] = True
+            session.permanent = True
+            return redirect(url_for('admin_dashboard'))
+        flash('Lozinka nije ispravna.', 'error')
+        response = app.make_response(render_template(
+            'admin-panel-savez.html',
+            page='login',
+            csrf_token=admin_csrf_token(),
+        ))
+        response.status_code = 401
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+    response = app.make_response(render_template(
+        'admin-panel-savez.html',
+        page='login',
+        csrf_token=admin_csrf_token(),
+    ))
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
+@app.route('/admin/logout', methods=['GET', 'POST'])
+def admin_logout():
+    if request.method == 'POST' and not valid_admin_csrf():
+        abort(400)
+    session.clear()
+    return redirect(url_for('admin_login'))
+
+
+@app.route('/admin/dashboard')
+@admin_page_required
+def admin_dashboard():
+    all_entries = load_admin_news_entries()
+    query = request.args.get('q', '').strip().lower()
+    category_filter = request.args.get('category', '').strip()
+    status_filter = request.args.get('status', '').strip()
+    date_from = request.args.get('date_from', '').strip()
+    date_to = request.args.get('date_to', '').strip()
+
+    def matches(entry):
+        created = str(
+            entry.get('published_at') or entry.get('created_at') or entry.get('created') or ''
+        )[:10]
+        if status_filter and entry.get('status', 'published') != status_filter:
+            return False
+        if category_filter and entry.get('category') != category_filter:
+            return False
+        if date_from and created < date_from:
+            return False
+        if date_to and created > date_to:
+            return False
+        tags = entry.get('tags') or []
+        if isinstance(tags, str):
+            tags = [tags]
+        searchable = ' '.join([
+            str(entry.get('title', '')),
+            str(entry.get('author', '')),
+            str(entry.get('slug', '')),
+            ' '.join(str(tag) for tag in tags),
+        ]).lower()
+        return not query or query in searchable
+
+    filtered_entries = [entry for entry in all_entries if matches(entry)]
+    published_count = sum(entry.get('status', 'published') == 'published' for entry in all_entries)
+    draft_count = sum(entry.get('status') == 'draft' for entry in all_entries)
+    total_views = 0
+    for item in all_entries:
+        try:
+            total_views += max(0, int(item.get('view_count', item.get('views', 0)) or 0))
+        except (TypeError, ValueError):
+            continue
+    response = app.make_response(render_template(
+        'admin-panel-savez.html',
+        page='dashboard',
+        news=filtered_entries,
+        all_news=all_entries,
+        stats={
+            'published': published_count,
+            'drafts': draft_count,
+            'views': total_views,
+            'latest': all_entries[0] if all_entries else None,
+        },
+        filters={
+            'q': request.args.get('q', ''),
+            'category': category_filter,
+            'status': status_filter,
+            'date_from': date_from,
+            'date_to': date_to,
+        },
+        categories=NEWS_CATEGORIES,
+        statuses=NEWS_STATUSES,
+        csrf_token=admin_csrf_token(),
+    ))
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
+@app.route('/admin/news/create', methods=['GET', 'POST'])
+@admin_page_required
+def admin_news_create():
+    if request.method == 'GET':
+        return _render_news_editor()
+    if not valid_admin_csrf():
+        abort(400)
+
+    cover_file = request.files.get('cover_image')
+    uploaded_image_url = ''
+    try:
+        entry = _build_news_entry(request.form)
+        if cover_file and cover_file.filename:
+            uploaded_image_url = save_news_image(cover_file)
+            entry['image_url'] = uploaded_image_url
+    except ValueError as err:
+        flash(str(err), 'error')
+        form_data = request.form.to_dict(flat=True)
+        form_data['gallery_images'] = request.form.getlist('gallery_images')
+        return _render_news_editor(form_data=form_data, status=400)
+    except OSError:
+        app.logger.exception('News cover image could not be saved.')
+        flash('Naslovnu sliku nije moguće spremiti.', 'error')
+        return _render_news_editor(
+            form_data=request.form.to_dict(flat=True), status=500
+        )
+
+    try:
+        save_news_local(entry)
+    except OSError:
+        if uploaded_image_url:
+            (NEWS_UPLOAD_DIR / uploaded_image_url[len(NEWS_IMAGE_URL_PREFIX):]).unlink(missing_ok=True)
+        app.logger.exception('Could not save news entry locally.')
+        flash('Vijest nije spremljena. Provjerite prostor na disku i pokušajte ponovo.', 'error')
+        return _render_news_editor(
+            form_data=request.form.to_dict(flat=True), status=500
+        )
+
+    synced, sync_error = sync_news_to_supabase(entry, creating=True)
+    if not synced:
+        app.logger.error('News entry saved locally but not in Supabase: %s', sync_error)
+        flash('Vijest je spremljena lokalno, ali Supabase sinhronizacija nije uspjela.', 'warning')
+    else:
+        flash('Vijest je uspješno dodana.', 'success')
+    return redirect(url_for('admin_dashboard'))
+
+
+@app.route('/admin/news/edit/<news_id>', methods=['GET', 'POST'])
+@admin_page_required
+def admin_news_edit(news_id):
+    entry = next(
+        (item for item in load_admin_news_entries() if str(item.get('id')) == str(news_id)),
+        None
+    )
+    if not entry:
+        abort(404)
+    if request.method == 'GET':
+        return _render_news_editor(entry)
+    if not valid_admin_csrf():
+        abort(400)
+
+    old_entry = dict(entry)
+    cover_file = request.files.get('cover_image')
+    uploaded_image_url = ''
+    try:
+        updated_entry = _build_news_entry(request.form, existing=entry)
+        if cover_file and cover_file.filename:
+            uploaded_image_url = save_news_image(cover_file)
+            updated_entry['image_url'] = uploaded_image_url
+    except ValueError as err:
+        flash(str(err), 'error')
+        form_data = request.form.to_dict(flat=True)
+        form_data['gallery_images'] = request.form.getlist('gallery_images')
+        return _render_news_editor(entry, form_data, status=400)
+    except OSError:
+        app.logger.exception('News cover image could not be saved.')
+        flash('Naslovnu sliku nije moguće spremiti.', 'error')
+        return _render_news_editor(
+            entry, request.form.to_dict(flat=True), status=500
+        )
+
+    try:
+        upsert_news_local(updated_entry)
+    except OSError:
+        if uploaded_image_url:
+            (NEWS_UPLOAD_DIR / uploaded_image_url[len(NEWS_IMAGE_URL_PREFIX):]).unlink(missing_ok=True)
+        app.logger.exception('Could not update news entry locally.')
+        flash('Izmjene nisu spremljene. Provjerite prostor na disku i pokušajte ponovo.', 'error')
+        return _render_news_editor(
+            entry, request.form.to_dict(flat=True), status=500
+        )
+
+    synced, sync_error = sync_news_to_supabase(updated_entry)
+    delete_orphaned_news_images(old_entry, load_admin_news_entries())
+    if not synced:
+        app.logger.error('News entry updated locally but not in Supabase: %s', sync_error)
+        flash('Izmjene su spremljene lokalno, ali Supabase sinhronizacija nije uspjela.', 'warning')
+    else:
+        flash('Vijest je uspješno ažurirana.', 'success')
+    return redirect(url_for('admin_dashboard'))
+
+
+@app.route('/admin/news/delete/<news_id>', methods=['POST'])
+@admin_page_required
+def admin_news_delete(news_id):
+    if not valid_admin_csrf():
+        abort(400)
+    entry = next(
+        (item for item in load_admin_news_entries() if str(item.get('id')) == str(news_id)),
+        None
+    )
+    if not entry:
+        abort(404)
+
+    if supabase and NEWS_TABLE:
+        try:
+            result = supabase.from_(NEWS_TABLE).delete().eq('id', news_id).execute()
+            error = getattr(result, 'error', None)
+            if error:
+                app.logger.error('Supabase news delete failed: %s', error)
+                flash('Vijest nije obrisana iz baze. Pokušajte ponovo.', 'error')
+                return redirect(url_for('admin_dashboard'))
+        except Exception:
+            app.logger.exception('Supabase news delete failed.')
+            flash('Vijest nije obrisana iz baze. Pokušajte ponovo.', 'error')
+            return redirect(url_for('admin_dashboard'))
+
+    deleted_local = delete_news_local(news_id)
+    if not deleted_local and not supabase:
+        abort(404)
+    delete_orphaned_news_images(entry, load_admin_news_entries())
+    flash('Vijest je obrisana.', 'success')
+    return redirect(url_for('admin_dashboard'))
+
+
+@app.route('/admin/news/<news_id>/status', methods=['POST'])
+@admin_page_required
+def admin_news_update_status(news_id):
+    if not valid_admin_csrf():
+        abort(400)
+    status = request.form.get('status', '').strip().lower()
+    if status not in NEWS_STATUSES:
+        abort(400)
+    entry = next(
+        (item for item in load_admin_news_entries() if str(item.get('id')) == str(news_id)),
+        None
+    )
+    if not entry:
+        abort(404)
+    updated = dict(entry)
+    updated['status'] = status
+    if status == 'published' and not updated.get('published_at'):
+        updated['published_at'] = datetime.datetime.now(
+            datetime.timezone.utc
+        ).isoformat(timespec='seconds').replace('+00:00', 'Z')
+    upsert_news_local(updated)
+    synced, sync_error = sync_news_to_supabase(updated)
+    if not synced:
+        app.logger.error('News status saved locally but not in Supabase: %s', sync_error)
+        flash('Status je promijenjen lokalno, ali Supabase sinhronizacija nije uspjela.', 'warning')
+    else:
+        flash('Status vijesti je promijenjen.', 'success')
+    return redirect(url_for('admin_dashboard'))
+
+
+@app.route('/admin/news/upload-image', methods=['POST'])
+def admin_news_upload_image():
+    if not session.get('admin_logged_in'):
+        return jsonify({'ok': False, 'error': 'Neautorizovan pristup.'}), 401
+    if not valid_admin_csrf():
+        return jsonify({'ok': False, 'error': 'CSRF provjera nije uspjela.'}), 400
+    files = request.files.getlist('images')
+    if not files:
+        single_file = request.files.get('image') or request.files.get('file')
+        files = [single_file] if single_file else []
+    files = [file for file in files if file and file.filename]
+    if not files or len(files) > 20:
+        return jsonify({'ok': False, 'error': 'Odaberite od 1 do 20 slika.'}), 400
+
+    saved_urls = []
+    try:
+        for file in files:
+            saved_urls.append(save_news_image(file))
+    except ValueError as err:
+        for url in saved_urls:
+            (NEWS_UPLOAD_DIR / url[len(NEWS_IMAGE_URL_PREFIX):]).unlink(missing_ok=True)
+        return jsonify({'ok': False, 'error': str(err)}), 400
+    except OSError:
+        for url in saved_urls:
+            (NEWS_UPLOAD_DIR / url[len(NEWS_IMAGE_URL_PREFIX):]).unlink(missing_ok=True)
+        app.logger.exception('News image upload failed.')
+        return jsonify({'ok': False, 'error': 'Slike trenutno nije moguće spremiti.'}), 500
+    response = jsonify({'ok': True, 'images': saved_urls, 'image': saved_urls[0]})
+    response.headers['Cache-Control'] = 'no-store'
+    return response, 201
+
+
+@app.route('/api/news/<news_id>/view', methods=['POST'])
+def news_record_view(news_id):
+    entry = next(
+        (item for item in load_admin_news_entries() if str(item.get('id')) == str(news_id)),
+        None
+    )
+    if not entry or entry.get('status', 'published') != 'published':
+        return jsonify({'ok': False}), 404
+
+    now = time.time()
+    viewed = session.get('news_viewed_at', {})
+    if not isinstance(viewed, dict):
+        viewed = {}
+    previous_view = viewed.get(str(news_id), 0)
+    if not isinstance(previous_view, (int, float)) or now - previous_view >= 1800:
+        try:
+            current_views = max(0, int(entry.get('view_count', entry.get('views', 0)) or 0))
+        except (TypeError, ValueError):
+            current_views = 0
+        updated = dict(entry)
+        updated['view_count'] = current_views + 1
+        upsert_news_local(updated)
+        viewed[str(news_id)] = now
+        session['news_viewed_at'] = dict(list(viewed.items())[-100:])
+    return jsonify({'ok': True}), 200
+
+
+@app.route('/style.css')
+def public_stylesheet():
+    return send_from_directory(app.root_path, 'style.css', mimetype='text/css')
+
+
+@app.route('/script.js')
+def public_script():
+    return send_from_directory(app.root_path, 'script.js', mimetype='application/javascript')
+
+
+@app.route('/assets/<path:filename>')
+def public_assets(filename):
+    return send_from_directory(Path(app.root_path) / 'assets', filename)
 
 
 if __name__ == '__main__':
