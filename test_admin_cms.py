@@ -83,6 +83,10 @@ class AdminCmsTests(unittest.TestCase):
         self.authenticate()
         expected = ['obavjestenje', 'humanitarna', 'aktivnosti', 'historija']
         editor_html = self.client.get('/admin/news/create').get_data(as_text=True)
+        self.assertRegex(
+            editor_html,
+            r'<option value="published" selected>Objavljeno</option>',
+        )
         editor_select = re.search(
             r'<select class="text-input" id="news-category"[^>]*>(.*?)</select>',
             editor_html,

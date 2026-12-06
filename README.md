@@ -31,7 +31,9 @@ python -c "from werkzeug.security import generate_password_hash; print(generate_
 
 In production, configure both `SECRET_KEY` and `ADMIN_PASSWORD_HASH`. CORS is disabled by default, login attempts are rate-limited, and the admin session cookie is HTTP-only and same-site. Do not enable development CORS in production.
 
-The News CMS is available at `/admin/login`. It supports drafts, publishing, archives, SEO metadata, categories and tags, rich-text content, and validated image uploads. News records are stored in `data/news.json` and uploaded media in `static/uploads/news`; deployments must use persistent storage for both directories. Supabase mirroring is opt-in through `NEWS_TABLE`. The rich-text editor is loaded from the Quill CDN on the editor page.
+The News CMS is available at `/admin/login`. It supports drafts, publishing, archives, SEO metadata, categories and tags, rich-text content, and validated image uploads. New entries default to Published; choose Draft when an article should stay private. News records are stored in `data/news.json` and uploaded media in `static/uploads/news`; deployments must use persistent storage for both directories. Supabase mirroring is opt-in through `NEWS_TABLE`. The rich-text editor is loaded from the Quill CDN on the editor page.
+
+For local use, open the public site and admin panel from the same Flask server at `http://127.0.0.1:5000`; the homepage reads published entries from `/api/news`. If using VS Code Live Server instead, keep Flask running and include that Live Server origin in `DEV_CORS_ORIGINS`.
 
 The admin panel also provides a protected contact inbox and event editor. These endpoints validate the Supabase access token and allow only `SUPABASE_ADMIN_EMAIL` (defaults to the admin email shown in the panel). Events are stored in `data/events.json`; inbox status and tags are stored in `data/contact_inbox.sqlite3`. Keep the app's `data` directory on persistent storage in production.
 
