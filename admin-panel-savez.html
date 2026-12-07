@@ -7,7 +7,7 @@
   <meta name="csrf-token" content="{{ csrf_token|default('') }}">
   <title>{% if page == 'login' %}Prijava{% elif page == 'editor' %}Uređivanje vijesti{% else %}News CMS{% endif %} · Savez Mladih</title>
   <link rel="icon" type="image/png" href="/assets/logo.png">
-  <link rel="stylesheet" href="{{ url_for('static', filename='admin/admin.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='admin/admin.css', v='20261207-events') }}">
   {% if page == 'editor' %}
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css">
   {% endif %}
@@ -55,6 +55,7 @@
       <nav class="sidebar-nav" aria-label="Administratorska navigacija">
         <a class="sidebar-link is-active" href="{{ url_for('admin_dashboard') }}"><span>▦</span> Pregled vijesti</a>
         <a class="sidebar-link" href="{{ url_for('admin_news_create') }}"><span>＋</span> Nova vijest</a>
+        <a class="sidebar-link" href="#events"><span>◷</span> Događaji i aktivnosti</a>
         <a class="sidebar-link" href="/#vijesti" target="_blank" rel="noopener"><span>↗</span> Javna stranica</a>
       </nav>
       <div class="sidebar-bottom">
@@ -110,6 +111,37 @@
               {% else %}<tr><td class="empty-state" colspan="7"><span>▤</span><strong>Nema vijesti za odabrane kriterije</strong><small>Promijenite filtere ili dodajte novu vijest.</small></td></tr>{% endfor %}
               </tbody>
             </table>
+          </div>
+        </section>
+        <section class="content-panel events-admin-panel" id="events">
+          <div class="panel-heading">
+            <div><h2>Događaji i aktivnosti</h2><p class="muted">Upravljajte planom koji se prikazuje u javnom kalendaru.</p></div>
+          </div>
+          <div class="events-admin-layout">
+            <form id="event-form" class="events-admin-form">
+              <input id="event-id" type="hidden">
+              <label class="field-label" for="event-title">Naziv događaja <span>*</span></label>
+              <input class="text-input" id="event-title" name="title" type="text" maxlength="120" required placeholder="Npr. Obilježavanje Dana državnosti">
+              <div class="events-admin-fields">
+                <div><label class="field-label" for="event-date">Datum <span>*</span></label><input class="text-input" id="event-date" name="date" type="date" required></div>
+                <div><label class="field-label" for="event-time">Vrijeme</label><input class="text-input" id="event-time" name="time" type="time"></div>
+              </div>
+              <label class="field-label" for="event-location">Lokacija</label>
+              <input class="text-input" id="event-location" name="location" type="text" maxlength="160" placeholder="Mjesto održavanja">
+              <label class="field-label" for="event-description">Opis</label>
+              <textarea class="text-input text-area" id="event-description" name="description" maxlength="3000" rows="4" placeholder="Dodatne informacije o događaju"></textarea>
+              <label class="checkbox-row events-annual-option"><input id="event-annual" name="annual" type="checkbox"><span>Ponavljati svake godine na isti dan i mjesec</span></label>
+              <label class="field-label" for="event-status">Status</label>
+              <select class="text-input" id="event-status" name="status"><option value="published">Objavljeno</option><option value="draft">Nacrt</option></select>
+              <p class="field-hint">Godišnji događaj će se prikazati na isti datum i u kalendarima narednih godina.</p>
+              <div class="events-form-actions"><button class="button button--primary" type="submit" id="event-submit">Sačuvaj događaj</button><button class="button button--ghost" type="button" id="event-cancel" hidden>Odustani od izmjena</button></div>
+              <p id="event-form-status" class="events-admin-status" role="status" aria-live="polite"></p>
+            </form>
+            <div class="events-admin-list-panel">
+              <h3>Sačuvani događaji</h3>
+              <p id="events-list-status" class="muted events-list-status" role="status" aria-live="polite">Učitavaju se događaji...</p>
+              <div id="events-admin-list" class="events-admin-list"></div>
+            </div>
           </div>
         </section>
         <footer class="admin-footer">© Savez Mladih — Zelene Beretke <span>NEWSROOM CMS</span></footer>
@@ -168,7 +200,7 @@
   <dialog class="admin-dialog preview-dialog" id="editor-preview-dialog"><div class="preview-dialog-head"><span class="eyebrow">PREGLED OBJAVE</span><button class="icon-button" type="button" data-dialog-close aria-label="Zatvori">×</button></div><img id="editor-preview-image" class="preview-image" alt="" hidden><div class="preview-copy"><span id="editor-preview-category" class="category-chip"></span><h2 id="editor-preview-title"></h2><p id="editor-preview-meta" class="muted"></p><div id="editor-preview-body" class="rich-content"></div><div id="editor-preview-video"></div></div></dialog>
   {% endif %}
 
-  <script src="{{ url_for('static', filename='admin/admin.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='admin/admin.js', v='20261207-events') }}" defer></script>
   {% if page == 'dashboard' %}<script id="news-data" type="application/json">{{ all_news|tojson }}</script>{% endif %}
   {% if page == 'editor' %}<script src="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.js"></script><script src="{{ url_for('static', filename='admin/editor.js') }}" defer></script>{% endif %}
 </body>

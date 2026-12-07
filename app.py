@@ -2390,8 +2390,9 @@ def normalize_event_payload(data):
     location = data.get('location', '')
     description = data.get('description', '')
     status = data.get('status', 'published')
+    annual = data.get('annual', False)
     values = (title, event_date, event_time, location, description, status)
-    if any(not isinstance(value, str) for value in values):
+    if any(not isinstance(value, str) for value in values) or not isinstance(annual, bool):
         return None, 'Podaci događaja nisu ispravni.'
     title = title.strip()
     event_date = event_date.strip()
@@ -2418,7 +2419,8 @@ def normalize_event_payload(data):
         'time': event_time,
         'location': location,
         'description': description,
-        'status': status
+        'status': status,
+        'annual': annual
     }, None
 
 

@@ -676,6 +676,11 @@ function initPublicCalendar(){
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   }
 
+  function eventOccursOnDate(eventItem, key){
+    if(eventItem.annual === true) return eventItem.date.slice(5) === key.slice(5);
+    return eventItem.date === key;
+  }
+
   function addAgendaEmptyState(text){
     const empty = document.createElement('p');
     empty.className = 'event-agenda-empty';
@@ -704,7 +709,7 @@ function initPublicCalendar(){
     agendaTitle.textContent = `${weekdayNames[selected.getDay()]}, ${selected.getDate()}. ${monthNames[selected.getMonth()]}`;
     agendaList.replaceChildren();
 
-    const dayEvents = events.filter(eventItem => eventItem.date === selectedDate);
+    const dayEvents = events.filter(eventItem => eventOccursOnDate(eventItem, selectedDate));
     if(!dayEvents.length){
       addAgendaEmptyState('Za odabrani datum trenutno nema planiranih aktivnosti.');
       return;
@@ -728,6 +733,11 @@ function initPublicCalendar(){
         const location = document.createElement('span');
         location.textContent = `⌖ ${eventItem.location}`;
         meta.appendChild(location);
+      }
+      if(eventItem.annual === true){
+        const recurrence = document.createElement('span');
+        recurrence.textContent = '↻ Svake godine';
+        meta.appendChild(recurrence);
       }
       if(meta.childElementCount) card.appendChild(meta);
 
@@ -769,7 +779,7 @@ function initPublicCalendar(){
     for(let day = 1; day <= numberOfDays; day++){
       const date = new Date(year, month, day);
       const key = dateKey(date);
-      const dayEvents = events.filter(eventItem => eventItem.date === key);
+      const dayEvents = events.filter(eventItem => eventOccursOnDate(eventItem, key));
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'calendar-day-button';
