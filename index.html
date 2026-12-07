@@ -1437,6 +1437,155 @@
       .news-article-body { padding: 22px 16px 24px; }
       .article-related-grid { grid-template-columns: 1fr; }
     }
+
+    .news-section > .container { max-width: 1240px; }
+    .news-section > .container > h2 { margin-bottom: 10px; }
+    .news-section > .container > .lead { max-width: 760px; margin-bottom: 26px; }
+    .news-feed-card { padding: clamp(18px, 3vw, 32px); }
+    .news-feed-header { align-items: flex-end; margin-bottom: 22px; }
+    .news-feed-header h3 { margin: 0; font-size: clamp(1.35rem, 2.4vw, 1.8rem); }
+    .news-kicker { margin: 0 0 7px; color: #d3b46b; font-size: .72rem; font-weight: 800; letter-spacing: .16em; }
+    .news-badge { border: 1px solid rgba(197,160,89,.25); background: rgba(197,160,89,.09); }
+    .news-highlight[hidden] { display: none !important; }
+    .news-highlight.is-empty { min-height: 0; padding: 0; cursor: default; }
+    .news-highlight-empty { grid-column: 1 / -1; padding: clamp(24px, 4vw, 40px); }
+    .news-highlight-empty > span { color: #d3b46b; font-size: .68rem; font-weight: 800; letter-spacing: .17em; }
+    .news-highlight-empty h4 { margin: 9px 0 7px; color: #faf8f0; font-size: clamp(1.25rem, 2.4vw, 1.65rem); }
+    .news-highlight-empty p { margin: 0; color: #c5c9c1; }
+    .news-highlight {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(280px, .9fr);
+      align-items: stretch;
+      gap: 0;
+      min-height: 270px;
+      margin: 0 0 26px;
+      padding: 0;
+      overflow: hidden;
+      border: 1px solid rgba(197,160,89,.3);
+      border-radius: 22px;
+      background: linear-gradient(125deg, rgba(20,31,21,.98), rgba(8,12,9,.98));
+      box-shadow: 0 18px 48px rgba(0,0,0,.2);
+      cursor: pointer;
+    }
+    .news-highlight-content { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: clamp(22px, 4vw, 42px); }
+    .news-highlight-content::before { content: 'IZDVOJENO'; margin-bottom: 14px; color: #d3b46b; font-size: .68rem; font-weight: 800; letter-spacing: .17em; }
+    .news-highlight h4 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; color: #faf8f0; font-size: clamp(1.45rem, 2.7vw, 2.2rem); line-height: 1.18; }
+    .news-highlight .news-category { margin: 0; padding: 6px 10px; border: 1px solid rgba(197,160,89,.3); background: rgba(197,160,89,.1); color: #e4c77e; font-size: .7rem; }
+    .news-highlight p { max-width: 620px; margin: 0 0 12px; color: #c5c9c1; line-height: 1.75; }
+    .news-highlight p.muted { margin: 0 0 18px; color: #9da69a; font-size: .82rem; }
+    .news-highlight .news-highlight-content > .btn { margin-top: 2px; }
+    .news-highlight-thumb { min-height: 270px; border-radius: 0; background: radial-gradient(circle at 50% 45%, rgba(197,160,89,.14), transparent 40%), linear-gradient(140deg, #18251a, #080d09); }
+    .news-highlight-thumb img { width: 100%; height: 100%; min-height: 270px; object-fit: cover; }
+    .news-filter-label { display: block; margin: 0 0 10px; color: #aeb5a9; font-size: .72rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    .news-filter { gap: 8px; margin: 0 0 20px; padding: 0; border: 0; background: transparent; }
+    .filter-pill { min-height: 42px; padding: 9px 14px; border-color: rgba(255,255,255,.09); background: rgba(255,255,255,.035); color: #d8d9d2; font-size: .84rem; }
+    .filter-pill.selected { border: 1px solid rgba(197,160,89,.55); background: rgba(197,160,89,.12); color: #f4dda1; box-shadow: inset 0 0 0 1px rgba(197,160,89,.1); transform: none; }
+    .filter-pill:hover { border-color: rgba(197,160,89,.35); transform: translateY(-1px); }
+    .news-toolbar { margin: 0 0 16px; }
+    .news-search-wrap input, .news-sort-wrap select { min-height: 46px; border-color: rgba(255,255,255,.1); background: rgba(0,0,0,.2); }
+    .news-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+    .news-card {
+      min-width: 0;
+      overflow: hidden;
+      border: 1px solid rgba(197,160,89,.16);
+      border-radius: 18px;
+      background: linear-gradient(160deg, rgba(19,28,20,.94), rgba(7,10,8,.99));
+      box-shadow: 0 12px 30px rgba(0,0,0,.16);
+      cursor: pointer;
+      transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease;
+    }
+    .news-card:hover, .news-card:focus-visible { transform: translateY(-4px); border-color: rgba(197,160,89,.55); box-shadow: 0 18px 38px rgba(0,0,0,.32); outline: none; }
+    .news-card-image-wrap { height: 205px; background: radial-gradient(circle at 50% 45%, rgba(197,160,89,.13), transparent 36%), linear-gradient(140deg, #18251a, #080d09); }
+    .news-card-image { transition: transform .35s ease; }
+    .news-card-no-image { min-height: 205px; color: rgba(218,190,120,.8); font-size: 2.2rem; }
+    .news-card-content { padding: 20px; }
+    .news-card-category { margin: 0 0 11px; border-color: rgba(197,160,89,.3); background: rgba(197,160,89,.08); color: #e2c77f; letter-spacing: .03em; }
+    .news-card-featured { border-color: rgba(197,160,89,.35); color: #f1d78f; }
+    .news-card h3 { margin: 0 0 8px; font-size: 1.18rem; line-height: 1.35; }
+    .news-card-meta { color: #9da69a; font-size: .76rem; }
+    .news-card-excerpt { display: -webkit-box; min-height: 3.2em; margin: 0 0 14px; color: #c2c8bf; line-height: 1.6; -webkit-line-clamp: 3; }
+    .news-card-read-more { display: inline-flex; align-items: center; gap: 7px; margin: auto 0 0; padding: 0; color: #e1c174; font-size: .9rem; }
+    .news-empty-state { margin-top: 10px; border-color: rgba(197,160,89,.16); background: rgba(255,255,255,.025); color: #e7e5dc; }
+
+    .news-article-view {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      overflow: auto;
+      background: rgba(3,6,4,.78);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity .24s ease, visibility .24s ease;
+    }
+    .news-article-view.visible { display: flex; opacity: 1; visibility: visible; pointer-events: auto; }
+    .news-article-shell {
+      position: relative;
+      top: auto;
+      right: auto;
+      width: min(920px, 100%);
+      height: auto;
+      max-height: calc(100vh - 56px);
+      max-height: calc(100dvh - 56px);
+      margin: auto;
+      overflow-y: auto;
+      border: 1px solid rgba(197,160,89,.32);
+      border-radius: 24px;
+      background: linear-gradient(180deg, #111811, #090d0a);
+      box-shadow: 0 30px 100px rgba(0,0,0,.65);
+      transform: translateY(14px) scale(.99);
+      transition: transform .24s ease;
+    }
+    .news-article-view.visible .news-article-shell { transform: translateY(0) scale(1); }
+    .news-article-topbar { position: sticky; top: 0; padding: 14px 20px; background: rgba(13,19,14,.92); }
+    .news-back-btn { padding: 9px 14px; border-radius: 999px; }
+    .article-size-controls { align-items: center; }
+    .article-size-controls button { border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.035); color: #eee; cursor: pointer; }
+    .news-article-close { position: static; width: 38px; height: 38px; border-radius: 10px; font-size: 1rem; }
+    .news-article-progress { position: sticky; top: 67px; z-index: 3; }
+    .news-article-banner { display: none; height: clamp(220px, 34vw, 360px); }
+    .news-article-banner.has-image { display: block; }
+    .news-article-content { max-width: 790px; margin: 0 auto; padding: 34px clamp(22px, 5vw, 58px) 48px; }
+    .news-article-meta { gap: 12px; margin-bottom: 18px; }
+    .news-article-head { margin: 0 0 18px; }
+    .news-article-head h1 { margin: 0; color: #faf8f0; font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1.12; letter-spacing: -.04em; }
+    .article-text { margin-top: 18px; color: #e2e5dd; font-size: 1.06rem; line-height: 1.85; overflow-wrap: anywhere; }
+    .article-text p { margin: 0 0 1.2em; color: inherit; }
+    .article-text h2, .article-text h3 { margin: 1.5em 0 .6em; color: #f2d58a; line-height: 1.25; }
+    .article-text ul, .article-text ol { margin: 0 0 1.2em; padding-left: 1.4em; }
+    .article-text li { margin: .35em 0; }
+    .article-text a { color: #e7c977; text-decoration: underline; text-underline-offset: 3px; }
+    .article-text img { display: block; max-width: 100%; height: auto; margin: 1.2em auto; border-radius: 14px; }
+    .article-text table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
+    .article-text th, .article-text td { padding: 9px 12px; border: 1px solid rgba(255,255,255,.12); }
+    .article-related { margin-top: 32px; }
+    .article-related h2 { color: #e2c477; }
+    .news-share-bar { justify-content: flex-start; margin-top: 26px; }
+    .news-share-btn { border-radius: 999px; padding: 11px 16px; }
+
+    @media (max-width: 980px) {
+      .news-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .news-highlight { grid-template-columns: minmax(0, 1fr) minmax(220px, .8fr); }
+    }
+    @media (max-width: 680px) {
+      .news-feed-card { padding: 16px; border-radius: 18px; }
+      .news-feed-header { align-items: flex-start; }
+      .news-highlight { grid-template-columns: 1fr; }
+      .news-highlight-content { grid-row: 2; padding: 22px; }
+      .news-highlight-thumb, .news-highlight-thumb img { min-height: 190px; height: 190px; }
+      .news-list { grid-template-columns: 1fr; gap: 14px; }
+      .news-card-image-wrap, .news-card-no-image { height: 190px; min-height: 190px; }
+      .news-filter { display: flex; flex-wrap: nowrap; overflow-x: auto; padding: 2px 0 10px; scrollbar-width: thin; }
+      .filter-pill, .filter-pill:first-child { flex: 0 0 auto; min-height: 40px; white-space: nowrap; }
+      .news-article-view { align-items: flex-start; padding: 10px; }
+      .news-article-shell { width: 100%; max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); margin: auto; border-radius: 18px; }
+      .news-article-topbar { padding: 10px 12px; }
+      .news-article-progress { top: 59px; }
+      .news-article-content { padding: 24px 20px 34px; }
+      .article-related-grid { grid-template-columns: 1fr; }
+      .article-text { font-size: 1rem; line-height: 1.8; }
+    }
   </style>
   <script src="script.js?v=20261127"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -1458,9 +1607,92 @@
     }
 
     function humanizeReadingTime(text) {
-      const words = String(text || '').trim().split(/\s+/).filter(Boolean).length;
+      const words = plainArticleText(text).split(/\s+/).filter(Boolean).length;
       const minutes = Math.max(1, Math.ceil(words / 180));
       return `${minutes} min čitanja`;
+    }
+
+    const articleAllowedTags = new Set([
+      'p', 'h2', 'h3', 'strong', 'em', 'u', 's', 'ol', 'ul', 'li',
+      'blockquote', 'pre', 'code', 'a', 'table', 'thead', 'tbody', 'tr',
+      'th', 'td', 'br', 'hr', 'img'
+    ]);
+
+    function plainArticleText(value) {
+      const source = String(value || '');
+      const parsed = new DOMParser().parseFromString(source, 'text/html');
+      const decoded = parsed.body.textContent || '';
+      if (/<\s*(p|h[1-6]|ul|ol|li|blockquote|strong|em|br)\b/i.test(decoded)) {
+        return new DOMParser().parseFromString(decoded, 'text/html').body.textContent
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+      return decoded.replace(/\s+/g, ' ').trim();
+    }
+
+    function sanitizeArticleHtml(markup) {
+      const parsed = new DOMParser().parseFromString(String(markup), 'text/html');
+      const cleanChildren = (parent) => {
+        const fragment = document.createDocumentFragment();
+        Array.from(parent.childNodes).forEach((node) => {
+          if (node.nodeType === Node.TEXT_NODE) {
+            fragment.appendChild(document.createTextNode(node.nodeValue || ''));
+            return;
+          }
+          if (node.nodeType !== Node.ELEMENT_NODE) return;
+          const tag = node.tagName.toLowerCase();
+          if (['script', 'style', 'iframe', 'object', 'embed', 'svg', 'math'].includes(tag)) return;
+          if (!articleAllowedTags.has(tag)) {
+            fragment.appendChild(cleanChildren(node));
+            return;
+          }
+
+          const clean = document.createElement(tag);
+          if (tag === 'a') {
+            const href = node.getAttribute('href') || '';
+            if (href.startsWith('/') || href.startsWith('#') || /^(https?:|mailto:)/i.test(href)) {
+              clean.setAttribute('href', href);
+              if (/^https?:/i.test(href)) {
+                clean.setAttribute('target', '_blank');
+                clean.setAttribute('rel', 'noopener noreferrer');
+              }
+            }
+          } else if (tag === 'img') {
+            const src = node.getAttribute('src') || '';
+            if (src.startsWith('/static/uploads/news/') || src.startsWith('/assets/uploads/')) {
+              clean.setAttribute('src', src);
+              clean.setAttribute('alt', node.getAttribute('alt') || '');
+            }
+          }
+          if (!['img', 'br', 'hr'].includes(tag)) clean.appendChild(cleanChildren(node));
+          fragment.appendChild(clean);
+        });
+        return fragment;
+      };
+
+      const container = document.createElement('div');
+      container.appendChild(cleanChildren(parsed.body));
+      return container.innerHTML;
+    }
+
+    function formatArticleBody(value) {
+      const source = String(value || '').trim();
+      if (!source) return '<p>Detaljan sadržaj vijesti uskoro će biti dostupan.</p>';
+
+      const decoded = new DOMParser().parseFromString(source, 'text/html').body.textContent || '';
+      const markup = /<\s*[a-z][^>]*>/i.test(source)
+        ? source
+        : /<\s*(p|h[1-6]|ul|ol|li|blockquote|strong|em|br)\b/i.test(decoded)
+          ? decoded
+          : '';
+      if (markup) return sanitizeArticleHtml(markup);
+
+      return decoded
+        .replace(/\r\n/g, '\n')
+        .split(/\n{2,}/)
+        .map((paragraph) => `<p>${escapeHtml(paragraph.trim()).replace(/\n/g, '<br>')}</p>`)
+        .filter((paragraph) => paragraph !== '<p></p>')
+        .join('');
     }
 
     function normalizeManualTags(value) {
@@ -1484,10 +1716,10 @@
 
     function categoryLabelFor(value) {
       const map = {
-        obavjestenje: '📌 Obavještenje',
-        humanitarna: '🤝 Humanitarna akcija',
-        aktivnosti: '⚽ Aktivnosti i sport',
-        historija: '📜 Historija'
+        obavjestenje: 'Obavještenje',
+        humanitarna: 'Humanitarna akcija',
+        aktivnosti: 'Aktivnosti i sport',
+        historija: 'Historija'
       };
       return map[value] || value || 'Objava';
     }
@@ -1510,15 +1742,17 @@
       const category = item.kategorija || item.category || 'obavjestenje';
       const createdAt = item.datum || item.created_at || new Date().toISOString();
       const tags = normalizeManualTags(item.tagovi || item.tags || item.hashtags || []);
+      const bodyText = plainArticleText(body);
       return {
         id: item.id || `${title}-${Date.now()}`,
         title,
         body,
+        bodyText,
         image,
         category,
         createdAt,
         createdLabel: normalizeDate(createdAt) || 'Nedavno objavljeno',
-        readTime: humanizeReadingTime(body),
+        readTime: humanizeReadingTime(bodyText),
         featured: isFeatured(item),
         tags
       };
@@ -1528,6 +1762,10 @@
       const highlight = document.getElementById('news-highlight');
       if (!highlight) return;
       highlight.replaceChildren();
+      const shouldShow = state.category === 'all' && !state.search.trim() && !state.tag && state.sort === 'newest';
+      highlight.hidden = !shouldShow;
+      highlight.removeAttribute('data-feature-id');
+      if (!shouldShow) return;
 
       const latest = items.slice().sort((a, b) => {
         const featuredDifference = Number(isFeatured(b)) - Number(isFeatured(a));
@@ -1535,15 +1773,17 @@
         return new Date(getArticleData(b).createdAt) - new Date(getArticleData(a).createdAt);
       })[0];
       if (!latest) {
-        const title = document.createElement('h4');
-        title.textContent = 'Prostor za vijesti je spreman';
-        const message = document.createElement('p');
-        message.textContent = 'Objave će se ovdje prikazivati kao najnovije i važno.';
-        highlight.append(title, message);
+        highlight.classList.add('is-empty');
+        const empty = document.createElement('div');
+        empty.className = 'news-highlight-empty';
+        empty.innerHTML = '<span>NAJNOVIJE</span><h4>Prostor za vijesti je spreman</h4><p>Objave Saveza će se ovdje prikazivati čim budu objavljene.</p>';
+        highlight.appendChild(empty);
         return;
       }
 
+      highlight.classList.remove('is-empty');
       const article = getArticleData(latest);
+      highlight.dataset.featureId = String(article.id);
       const content = document.createElement('div');
       content.className = 'news-highlight-content';
       const thumbnail = document.createElement('div');
@@ -1556,11 +1796,8 @@
       category.textContent = categoryLabelFor(article.category);
       title.appendChild(category);
 
-      const bodyText = new DOMParser()
-        .parseFromString(article.body, 'text/html')
-        .body.textContent.trim();
       const summary = document.createElement('p');
-      summary.textContent = bodyText.length > 220 ? `${bodyText.slice(0, 220).trim()}…` : bodyText;
+      summary.textContent = article.bodyText.length > 220 ? `${article.bodyText.slice(0, 220).trim()}…` : article.bodyText;
       const date = document.createElement('p');
       date.className = 'muted';
       date.textContent = article.createdLabel;
@@ -1581,19 +1818,28 @@
     }
 
     function buildArticleListMarkup(items, state) {
-      const visibleItems = getVisibleItems(items, state);
+      let visibleItems = getVisibleItems(items, state);
       const newsList = document.getElementById('news-list');
       const emptyState = document.getElementById('news-empty-state');
       if (!newsList) return;
+      const showingHighlight = state.category === 'all' && !state.search.trim() && !state.tag && state.sort === 'newest';
+      const highlightedId = document.getElementById('news-highlight')?.dataset.featureId;
+      if (showingHighlight && highlightedId) {
+        visibleItems = visibleItems.filter((item) => String(getArticleData(item).id) !== highlightedId);
+      }
 
       if (!visibleItems.length) {
         newsList.innerHTML = '';
         emptyState.style.display = 'block';
-        emptyState.innerHTML = `
-          <div style="font-size:1.1rem; font-weight:700; margin-bottom:8px;">Nema pronađenih vijesti.</div>
-          <div style="color:#d4d3cc; margin-bottom:10px;">Pokušajte promijeniti filtere ili pretragu.</div>
-          <button type="button" class="btn btn-outline" id="clear-filters-btn">Poništi sve filtere</button>
-        `;
+        emptyState.innerHTML = showingHighlight && !highlightedId
+          ? '<div style="font-size:1.1rem; font-weight:700;">Još nema objavljenih vijesti.</div><div style="color:#d4d3cc; margin-top:8px;">Nove objave Saveza biće prikazane ovdje.</div>'
+          : showingHighlight && highlightedId
+            ? '<div style="font-size:1.1rem; font-weight:700;">Ovo je trenutno najnovija objava.</div>'
+          : `
+            <div style="font-size:1.1rem; font-weight:700; margin-bottom:8px;">Nema pronađenih vijesti.</div>
+            <div style="color:#d4d3cc; margin-bottom:10px;">Pokušajte promijeniti filtere ili pretragu.</div>
+            <button type="button" class="btn btn-outline" id="clear-filters-btn">Poništi sve filtere</button>
+          `;
         const clearBtn = document.getElementById('clear-filters-btn');
         if (clearBtn) clearBtn.addEventListener('click', () => resetNewsFilters());
         return;
@@ -1604,8 +1850,7 @@
 
       newsList.innerHTML = visibleItems.map((item, index) => {
         const article = getArticleData(item);
-        const previewText = article.body.length > 180 ? `${article.body.slice(0, 180).trim()}…` : article.body;
-        const isHero = index === 0 && article.featured;
+        const previewText = article.bodyText.length > 180 ? `${article.bodyText.slice(0, 180).trim()}…` : article.bodyText;
         const featuredBadge = article.featured ? '<span class="news-card-featured">Aktualno</span>' : '';
         const tagButtons = article.tags.length
           ? article.tags.map((tag) => `<button type="button" class="news-tag" data-tag="${escapeHtml(tag)}">${escapeHtml(tag)}</button>`).join('')
@@ -1615,7 +1860,7 @@
           : '<div class="news-card-no-image" aria-hidden="true">✦</div>';
 
         return `
-          <article class="news-card${isHero ? ' news-card--hero' : ''}" data-id="${escapeHtml(article.id)}">
+          <article class="news-card" data-id="${escapeHtml(article.id)}" tabindex="0" role="button" aria-label="Otvori vijest: ${escapeHtml(article.title)}">
             <div class="news-card-image-wrap">${imageMarkup}</div>
             <div class="news-card-content">
               ${featuredBadge}
@@ -1631,7 +1876,7 @@
       }).join('');
 
       newsList.querySelectorAll('.news-card').forEach((card) => {
-        card.addEventListener('click', (event) => {
+        const openCard = (event) => {
           const tagButton = event.target.closest('[data-tag]');
           if (tagButton) {
             event.stopPropagation();
@@ -1644,6 +1889,14 @@
           const itemId = card.getAttribute('data-id');
           const item = items.find((entry) => String(getArticleData(entry).id) === String(itemId));
           if (item) openFullArticle(item, state);
+        };
+        card.addEventListener('click', openCard);
+        card.addEventListener('keydown', (event) => {
+          if (event.target.closest('button')) return;
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            openCard(event);
+          }
         });
       });
     }
@@ -1654,7 +1907,7 @@
         const article = getArticleData(item);
         const matchesCategory = state.category === 'all' || article.category === state.category;
         const matchesTag = !state.tag || article.tags.some((tag) => tag.toLowerCase() === state.tag.toLowerCase());
-        const matchesText = !term || article.title.toLowerCase().includes(term) || article.body.toLowerCase().includes(term);
+        const matchesText = !term || article.title.toLowerCase().includes(term) || article.bodyText.toLowerCase().includes(term);
         return matchesCategory && matchesTag && matchesText;
       });
 
@@ -1701,6 +1954,7 @@
         button.classList.toggle('selected', isSelected);
       });
 
+      renderNewsHighlight(state.items || [], state);
       buildArticleListMarkup(state.items || [], state);
     }
 
@@ -1728,11 +1982,11 @@
             <div class="article-size-controls">
               <button type="button" data-font-size="small">A-</button>
               <button type="button" data-font-size="large">A+</button>
+              <button type="button" id="article-close-btn" class="news-article-close" aria-label="Zatvori vijest">✕</button>
             </div>
           </div>
           <div class="news-article-progress"><span id="article-progress"></span></div>
           <div class="news-article-banner">
-            <button type="button" id="article-close-btn" class="news-article-close" aria-label="Zatvori">✕</button>
             <div id="article-image-wrap" class="news-article-banner-image" style="display:none;">
               <img id="article-image" alt="" />
             </div>
@@ -1755,16 +2009,15 @@
               </section>
               <div class="news-share-bar">
                 <button type="button" id="article-share-btn" class="news-share-btn">Dijeli link</button>
-                <div class="news-reactions">
-                  <button type="button" class="news-reaction" aria-label="Sviđa mi se">👍</button>
-                  <button type="button" class="news-reaction" aria-label="Volim">❤️</button>
-                  <button type="button" class="news-reaction" aria-label="Popularno">🔥</button>
-                </div>
               </div>
             </div>
           </article>
         </div>
       `;
+      view.setAttribute('aria-hidden', 'true');
+      view.addEventListener('click', (event) => {
+        if (event.target === view) closeFullArticle();
+      });
       document.body.appendChild(view);
       return view;
     }
@@ -1778,6 +2031,7 @@
       const readTimeEl = view.querySelector('#article-read-time');
       const imageEl = view.querySelector('#article-image');
       const imageWrap = view.querySelector('#article-image-wrap');
+      const banner = view.querySelector('.news-article-banner');
       const textEl = view.querySelector('#article-text');
       const tagsEl = view.querySelector('#article-tags');
       const progressEl = view.querySelector('#article-progress');
@@ -1794,16 +2048,14 @@
         imageEl.src = article.image;
         imageEl.alt = article.title;
         imageWrap.style.display = 'block';
+        banner.classList.add('has-image');
       } else if (imageWrap) {
         imageWrap.style.display = 'none';
+        banner.classList.remove('has-image');
       }
 
       if (textEl) {
-        textEl.innerHTML = article.body
-          .split(/\n+/)
-          .filter((p) => p.trim())
-          .map((paragraph) => `<p>${escapeHtml(paragraph.trim())}</p>`)
-          .join('');
+        textEl.innerHTML = formatArticleBody(article.body);
       }
 
       if (tagsEl) {
@@ -1878,12 +2130,6 @@
         });
       }
 
-      view.querySelectorAll('.news-reaction').forEach((reaction) => {
-        reaction.addEventListener('click', () => {
-          reaction.classList.toggle('selected');
-        });
-      });
-
       const backButton = view.querySelector('#article-back-btn');
       if (backButton) {
         backButton.onclick = () => closeFullArticle();
@@ -1897,27 +2143,37 @@
       window.__newsScrollY = window.scrollY;
       state.lastScrollPosition = window.scrollY;
       view.classList.add('visible');
+      view.setAttribute('aria-hidden', 'false');
       document.body.style.overflow = 'hidden';
-      view.scrollTop = 0;
+      const readerShell = view.querySelector('.news-article-shell');
+      if (closeDrawerBtn) closeDrawerBtn.focus({ preventScroll: true });
+      readerShell.scrollTop = 0;
       if (progressEl) progressEl.style.width = '0%';
 
       const onScroll = () => {
-        const maxScroll = Math.max(view.scrollHeight - view.clientHeight, 1);
-        const ratio = (view.scrollTop / maxScroll) * 100;
+        const maxScroll = Math.max(readerShell.scrollHeight - readerShell.clientHeight, 1);
+        const ratio = (readerShell.scrollTop / maxScroll) * 100;
         if (progressEl) progressEl.style.width = `${Math.min(100, Math.max(0, ratio))}%`;
       };
-      view.onscroll = onScroll;
+      readerShell.onscroll = onScroll;
       onScroll();
+
+      view.onkeydown = (event) => {
+        if (event.key === 'Escape') closeFullArticle();
+      };
     }
 
     function closeFullArticle() {
       const view = document.getElementById('news-article-view');
       if (!view) return;
       view.classList.remove('visible');
+      view.setAttribute('aria-hidden', 'true');
       document.body.style.overflow = '';
       const y = typeof window.__newsScrollY === 'number' ? window.__newsScrollY : 0;
       window.scrollTo({ top: y, behavior: 'auto' });
-      view.onscroll = null;
+      const readerShell = view.querySelector('.news-article-shell');
+      if (readerShell) readerShell.onscroll = null;
+      view.onkeydown = null;
     }
 
     function initializeNewsFeed() {
