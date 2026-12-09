@@ -377,11 +377,21 @@
     <section id="spomen-soba" class="section memorial-section" aria-labelledby="memorial-title">
       <div class="container memorial-container">
         <div class="memorial-hero">
-          <p class="memorial-badge"><i class="fa-solid fa-landmark" aria-hidden="true"></i> Mjesto sjećanja, časti i historije</p>
-          <p class="section-kicker">Kultura sjećanja · Sarajevo</p>
-          <h2 id="memorial-title">SPOMEN SOBA ZELENIM BERETKAMA</h2>
-          <p class="memorial-location"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Obala Kulina Bana 32, Sarajevo</p>
-          <a class="btn btn-outline memorial-cta" href="#spomen-soba-rezervacija">Zakažite posjetu <i class="fa-solid fa-arrow-down" aria-hidden="true"></i></a>
+          <div class="memorial-hero-copy">
+            <p class="memorial-badge"><i class="fa-solid fa-landmark" aria-hidden="true"></i> Mjesto sjećanja, časti i historije</p>
+            <p class="section-kicker">Kultura sjećanja · Sarajevo</p>
+            <h2 id="memorial-title">SPOMEN SOBA ZELENIM BERETKAMA</h2>
+            <p class="memorial-intro">Prostor posvećen sjećanju na pripadnike Zelenih beretki i historiju odbrane Sarajeva.</p>
+            <p class="memorial-location"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Obala Kulina Bana 32, Sarajevo</p>
+            <a class="btn btn-outline memorial-cta" href="#spomen-soba-rezervacija">Zakažite posjetu <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+          </div>
+          <figure class="memorial-hero-visual">
+            <img src="assets/viber_slika_2026-10-22_15-29-22-435.jpg" alt="Posjetioci razgledaju historijske fotografije i eksponate u Spomen-sobi" width="1080" height="810" loading="lazy" decoding="async">
+            <figcaption>
+              <i class="fa-solid fa-landmark" aria-hidden="true"></i>
+              <span>Svjedočanstva jednog vremena</span>
+            </figcaption>
+          </figure>
         </div>
 
         <div class="memorial-content-grid">
@@ -408,7 +418,7 @@
 
         <div class="memorial-booking" id="spomen-soba-rezervacija">
           <div class="memorial-booking-intro">
-            <p class="section-kicker">Dobro došli</p>
+            <p class="section-kicker">Planirajte posjetu</p>
             <h3>Zakažite grupnu ili individualnu posjetu</h3>
             <p>Pošaljite zahtjev za posjetu. Naš tim će vam se javiti radi potvrde termina.</p>
           </div>
@@ -1503,7 +1513,7 @@
     .news-card-featured { border-color: rgba(197,160,89,.35); color: #f1d78f; }
     .news-card h3 { margin: 0 0 8px; font-size: 1.18rem; line-height: 1.35; }
     .news-card-meta { color: #9da69a; font-size: .76rem; }
-    .news-card-excerpt { display: -webkit-box; min-height: 3.2em; margin: 0 0 14px; color: #c2c8bf; line-height: 1.6; -webkit-line-clamp: 3; }
+    .news-card-excerpt { display: -webkit-box; min-height: 3.2em; margin: 0 0 14px; color: #c2c8bf; line-height: 1.6; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
     .news-card-read-more { display: inline-flex; align-items: center; gap: 7px; margin: auto 0 0; padding: 0; color: #e1c174; font-size: .9rem; }
     .news-empty-state { margin-top: 10px; border-color: rgba(197,160,89,.16); background: rgba(255,255,255,.025); color: #e7e5dc; }
 
@@ -1587,7 +1597,7 @@
       .article-text { font-size: 1rem; line-height: 1.8; }
     }
   </style>
-  <script src="script.js?v=20261127"></script>
+  <script src="script.js?v=20261207-events"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
     function escapeHtml(value) {

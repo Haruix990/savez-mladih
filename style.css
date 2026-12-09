@@ -854,28 +854,34 @@ select option:checked,select option:hover{background:#2a5d34;color:#fff}
 .memorial-section{
   position:relative;
   overflow:hidden;
+  padding:clamp(48px,7vw,92px) 0;
   background:
-    radial-gradient(ellipse at 82% 0%,rgba(46,94,47,.07),transparent 36%),
-    linear-gradient(180deg,#080a08,var(--bg));
-  border-top:1px solid var(--gold-border);
-  border-bottom:1px solid var(--gold-border);
+    radial-gradient(ellipse at 88% 12%,rgba(46,94,47,.2),transparent 38%),
+    radial-gradient(ellipse at 8% 82%,rgba(197,160,89,.06),transparent 34%),
+    linear-gradient(180deg,#080b08,var(--bg));
 }
-.memorial-container{max-width:1120px}
+.memorial-container{max-width:1280px}
 .memorial-hero{
   position:relative;
-  padding:clamp(30px,6vw,72px) 24px;
-  text-align:center;
-  border:1px solid var(--gold-border);
-  border-radius:22px;
-  background:linear-gradient(145deg,var(--surface),var(--bg));
-  box-shadow:0 24px 70px rgba(0,0,0,.32),inset 0 1px rgba(255,255,255,.025);
+  display:grid;
+  grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr);
+  align-items:center;
+  gap:clamp(28px,5vw,68px);
+  padding:clamp(24px,4.6vw,58px);
+  border:1px solid rgba(197,160,89,.22);
+  border-radius:28px;
+  background:
+    radial-gradient(ellipse at 0% 0%,rgba(46,94,47,.24),transparent 48%),
+    linear-gradient(145deg,rgba(17,28,19,.97),rgba(7,9,7,.98));
+  box-shadow:0 28px 80px rgba(0,0,0,.32),inset 0 1px rgba(255,255,255,.035);
 }
+.memorial-hero-copy{min-width:0}
 .memorial-badge{
   display:inline-flex;
   align-items:center;
   gap:9px;
-  margin:0 0 24px;
-  padding:9px 15px;
+  margin:0 0 26px;
+  padding:9px 13px;
   border:1px solid rgba(197,160,89,.4);
   border-radius:999px;
   background:rgba(197,160,89,.07);
@@ -893,58 +899,121 @@ select option:checked,select option:hover{background:#2a5d34;color:#fff}
   text-transform:uppercase;
 }
 .memorial-hero h2{
-  max-width:860px;
-  margin:0 auto;
+  max-width:620px;
+  margin:0;
   color:#f5f0df;
-  font-size:clamp(2rem,5.3vw,4rem);
+  font-size:clamp(2.2rem,4.1vw,3.65rem);
   font-weight:850;
-  letter-spacing:.045em;
-  line-height:1.08;
+  letter-spacing:.015em;
+  line-height:1.04;
+  text-wrap:balance;
+}
+.memorial-intro{
+  max-width:540px;
+  margin:18px 0 0;
+  color:#b9c3b9;
+  font-size:clamp(1rem,1.25vw,1.1rem);
+  line-height:1.75;
 }
 .memorial-location{
   display:flex;
-  justify-content:center;
   align-items:center;
   gap:10px;
-  margin:20px auto 24px;
+  margin:20px 0 24px;
   color:#d5dbd3;
-  font-size:1.05rem;
+  font-size:.98rem;
+  line-height:1.5;
 }
 .memorial-location i{color:var(--gold-accent)}
 .memorial-cta{
-  border-color:rgba(197,160,89,.48);
-  color:#e6cc79;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:12px;
+  min-height:50px;
+  padding:12px 19px;
+  border:1px solid rgba(197,160,89,.65);
+  border-radius:10px;
+  background:linear-gradient(135deg,rgba(197,160,89,.18),rgba(197,160,89,.07));
+  color:#f0d892;
+  transition:transform .2s ease,border-color .2s ease,background .2s ease;
 }
-.memorial-cta:hover,.memorial-cta:focus-visible{border-color:var(--gold-accent);color:#fff;background:rgba(197,160,89,.08)}
+.memorial-cta:hover,.memorial-cta:focus-visible{transform:translateY(-2px);border-color:#e2c36e;color:#fff;background:rgba(197,160,89,.18)}
+.memorial-cta:focus-visible{outline:2px solid rgba(197,160,89,.55);outline-offset:3px}
+.memorial-hero-visual{
+  position:relative;
+  min-width:0;
+  aspect-ratio:1.12;
+  margin:0;
+  overflow:hidden;
+  border:1px solid rgba(236,213,160,.28);
+  border-radius:20px;
+  background:#101710;
+  box-shadow:0 22px 54px rgba(0,0,0,.36);
+}
+.memorial-hero-visual::after{
+  position:absolute;
+  inset:35% 0 0;
+  background:linear-gradient(180deg,transparent,rgba(3,6,4,.78));
+  content:"";
+  pointer-events:none;
+}
+.memorial-hero-visual img{
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position:center 42%;
+  transition:transform .6s ease;
+}
+.memorial-hero-visual:hover img{transform:scale(1.035)}
+.memorial-hero-visual figcaption{
+  position:absolute;
+  right:18px;
+  bottom:17px;
+  left:18px;
+  z-index:1;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  color:#fff9e9;
+  font-size:.9rem;
+  font-weight:750;
+}
+.memorial-hero-visual figcaption i{color:#e2c36e}
 .memorial-content-grid{
   display:grid;
-  grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);
-  gap:18px;
-  margin-top:20px;
+  grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);
+  gap:20px;
+  margin-top:22px;
 }
 .memorial-card,.memorial-booking{
-  border:1px solid var(--gold-border);
-  border-radius:18px;
-  background:linear-gradient(145deg,rgba(15,26,18,.88),rgba(6,6,5,.98));
-  box-shadow:0 14px 40px rgba(0,0,0,.2);
+  border:1px solid rgba(197,160,89,.2);
+  border-radius:20px;
+  background:linear-gradient(145deg,rgba(16,26,18,.94),rgba(7,9,7,.98));
+  box-shadow:0 18px 48px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.025);
 }
 .memorial-card{padding:clamp(22px,3vw,34px)}
 .memorial-card h3,.memorial-booking h3{
   margin:0 0 20px;
   color:#f3f1e8;
-  font-size:1.35rem;
+  font-size:clamp(1.25rem,2vw,1.5rem);
   font-weight:750;
+  line-height:1.25;
 }
 .memorial-card h3 i{margin-right:8px;color:var(--gold-accent)}
 .memorial-hours-row{
-  display:flex;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
   justify-content:space-between;
-  gap:14px;
-  padding:14px 0;
+  gap:12px;
+  padding:15px 0;
   border-bottom:1px solid rgba(255,255,255,.08);
   color:#d0d8cf;
+  font-size:.94rem;
 }
-.memorial-hours-row strong{color:var(--gold-accent);text-align:right}
+.memorial-hours-row strong{color:#e7ce8a;text-align:right;font-size:.94rem}
 .memorial-note{margin:18px 0 0;color:#9da99c;font-size:.9rem;line-height:1.6}
 .memorial-exhibits{
   display:grid;
@@ -958,20 +1027,32 @@ select option:checked,select option:hover{background:#2a5d34;color:#fff}
   display:flex;
   align-items:center;
   gap:11px;
-  min-height:58px;
-  padding:11px 12px;
-  border:1px solid rgba(197,160,89,.19);
-  border-radius:11px;
-  background:rgba(255,255,255,.015);
+  min-height:64px;
+  padding:13px 14px;
+  border:1px solid rgba(197,160,89,.17);
+  border-radius:13px;
+  background:linear-gradient(135deg,rgba(255,255,255,.035),rgba(255,255,255,.012));
   color:#d9e0d7;
   font-size:.91rem;
   line-height:1.4;
 }
 .memorial-exhibits li i{flex:0 0 18px;color:var(--gold-accent);text-align:center}
-.memorial-booking{margin-top:20px;padding:clamp(22px,4vw,42px)}
-.memorial-booking-intro{max-width:700px;margin-bottom:26px}
-.memorial-booking-intro h3{margin-bottom:8px;font-size:clamp(1.45rem,3vw,2rem)}
-.memorial-booking-intro>p:last-child{margin:0;color:#aeb8ac;line-height:1.65}
+.memorial-booking{
+  display:grid;
+  grid-template-columns:minmax(220px,.72fr) minmax(0,1.28fr);
+  align-items:start;
+  gap:clamp(24px,4vw,50px);
+  margin-top:22px;
+  padding:clamp(22px,4vw,42px);
+}
+.memorial-booking-intro{
+  max-width:380px;
+  margin:0;
+  padding:8px 26px 8px 0;
+  border-right:1px solid rgba(197,160,89,.2);
+}
+.memorial-booking-intro h3{margin-bottom:12px;font-size:clamp(1.45rem,2.4vw,2rem)}
+.memorial-booking-intro>p:last-child{margin:0;color:#aeb8ac;line-height:1.7}
 .memorial-form .form-label{margin-bottom:7px;color:#d6ddd4;font-size:.9rem;font-weight:650}
 .memorial-form .form-label span{color:#e2c36e}
 .memorial-form .form-control,.memorial-form .form-select{
@@ -1004,21 +1085,35 @@ select option:checked,select option:hover{background:#2a5d34;color:#fff}
 .memorial-submit:hover,.memorial-submit:focus-visible{border-color:var(--gold-accent);background:linear-gradient(180deg,#35633a,var(--tactical-green-2))}
 .memorial-submit:disabled{cursor:wait;opacity:.72}
 .memorial-required-note{margin:0;color:#9da99c;font-size:.82rem}
+.memorial-submit:focus-visible{outline:2px solid rgba(197,160,89,.65);outline-offset:3px}
 .memorial-booking-status{margin-top:18px}
 .memorial-booking-status.alert{margin-bottom:0;border-radius:10px}
 .memorial-booking-status.alert-success{border-color:rgba(25,135,84,.5);background:rgba(25,135,84,.1);color:#bfe8ce}
 .memorial-booking-status.alert-danger{border-color:rgba(220,80,80,.42);background:rgba(145,29,29,.16);color:#f1c1c1}
 .memorial-honeypot{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
 @media(max-width:760px){
-  .memorial-content-grid{grid-template-columns:1fr}
+  .memorial-hero{grid-template-columns:minmax(0,1fr);gap:28px}
+  .memorial-hero-visual{aspect-ratio:1.55}
+  .memorial-content-grid{grid-template-columns:minmax(0,1fr);gap:14px;margin-top:16px}
+  .memorial-booking{grid-template-columns:minmax(0,1fr);gap:24px;margin-top:16px}
+  .memorial-booking-intro{max-width:none;padding:0 0 20px;border-right:0;border-bottom:1px solid rgba(197,160,89,.2)}
 }
 @media(max-width:520px){
-  .memorial-hero{padding-right:16px;padding-left:16px}
-  .memorial-badge{font-size:.68rem}
-  .memorial-location{font-size:.92rem}
+  .memorial-section{padding:38px 0}
+  .memorial-hero{gap:22px;padding:22px 18px;border-radius:20px}
+  .memorial-badge{margin-bottom:20px;padding:8px 11px;font-size:.66rem;letter-spacing:.035em}
+  .memorial-hero h2{font-size:clamp(2rem,9vw,2.65rem)}
+  .memorial-intro{margin-top:14px;font-size:.96rem}
+  .memorial-location{align-items:flex-start;margin:16px 0 20px;font-size:.9rem}
+  .memorial-hero-visual{aspect-ratio:1.08;border-radius:15px}
+  .memorial-hero-visual figcaption{right:13px;bottom:13px;left:13px;font-size:.82rem}
+  .memorial-card,.memorial-booking{border-radius:16px}
+  .memorial-card{padding:22px 18px}
+  .memorial-booking{gap:20px;padding:22px 18px}
+  .memorial-booking-intro h3{font-size:1.45rem}
   .memorial-exhibits{grid-template-columns:1fr}
-  .memorial-hours-row{align-items:flex-start;flex-direction:column;gap:3px}
-  .memorial-hours-row strong{text-align:left}
+  .memorial-hours-row{grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:13px 0;font-size:.86rem}
+  .memorial-hours-row strong{font-size:.86rem}
   .memorial-submit{width:100%}
 }
 
